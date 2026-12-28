@@ -21,9 +21,31 @@ Greater Dandenong|Hobsons Bay|Hume|Kingston (Vic.)|Knox|Manningham|Maribyrnong|M
 Melbourne|Melton|Merri-bek|Monash|Moonee Valley|Mornington Peninsula|Nillumbik|Port Phillip|
 Stonnington|Whitehorse|Whittlesea|Wyndham|Yarra|Yarra Ranges
 """.replace("\n", "").split("|")
-# The ALA backbone resolves Rubus fruticosus agg. to Rubus fruticosus L.
+# Naturalised members listed by Weeds of Australia under Scientific Name.
+# https://keyserver.lucidcentral.org/weeds/data/media/Html/rubus_fruticosus_sp__agg.htm
+# Also accept the aggregate name, its ALA backbone name, and records of R. ulmifolius
+# identified to species rather than to either of the two listed varieties.
+BLACKBERRY_NAMES = (
+    "Rubus anglocandicans",
+    "Rubus cissburiensis",
+    "Rubus echinatus",
+    "Rubus erythrops",
+    "Rubus fruticosus",
+    "Rubus fruticosus agg.",
+    "Rubus laciniatus",
+    "Rubus leightonii",
+    "Rubus leucostachys",
+    "Rubus phaeocarpus",
+    "Rubus polyanthemus",
+    "Rubus riddelsdellii",
+    "Rubus rubritinctus",
+    "Rubus ulmifolius",
+    "Rubus ulmifolius var. anoplothyrsus",
+    "Rubus ulmifolius var. ulmifolius",
+    "Rubus vestitus",
+)
 ALA_QUERIES = {
-    "blackberry": 'lsid:"https://id.biodiversity.org.au/name/apni/85694"',
+    "blackberry": "scientificName:(" + " OR ".join(f'"{name}"' for name in BLACKBERRY_NAMES) + ")",
     "willow": 'genus:Salix',
     "prickly-pear": 'genus:Opuntia',
 }
@@ -60,11 +82,11 @@ def boundaries(source):
 
 
 def sightings(councils):
-    from shapely import contains_xy, prepare, union_all
+    from shapely import contains_xy, from_wkb, prepare, union_all
     from shapely.geometry import shape
 
     region = union_all([shape(feature["geometry"]) for feature in councils["features"]])
-    prepare(region)
+    region_wkb = region.wkb
     west, south, east, north = region.bounds
     filters = [
         f"decimalLongitude:[{west} TO {east}]",
@@ -73,14 +95,19 @@ def sightings(councils):
     ]
 
     def sample(item):
+        local_region = from_wkb(region_wkb)
+        prepare(local_region)
         code, _, botanical = item
         query = ALA_QUERIES.get(code, f'scientificName:"{botanical}"')
+        fields = "id,decimalLatitude,decimalLongitude,eventDate,dataResourceName,license"
+        if code == "blackberry":
+            fields += ",scientificName"
         records = {}
         offset = 0
         limit = 100
         while len(records) < 600:
             response = client.get(ALA, params={
-                "q": query, "fq": filters, "fl": "id,decimalLatitude,decimalLongitude,eventDate,dataResourceName,license",
+                "q": query, "fq": filters, "fl": fields,
                 "pageSize": limit, "startIndex": offset, "sort": "id", "dir": "asc", "facet": "false",
             })
             response.raise_for_status()
@@ -93,8 +120,11 @@ def sightings(councils):
                 provider = record.get("dataResourceName")
                 if licence not in {"CC-BY", "CC0"} or not provider:
                     continue
+                source_taxon = record.get("scientificName")
+                if code == "blackberry" and source_taxon not in BLACKBERRY_NAMES:
+                    continue
                 lon, lat = record["decimalLongitude"], record["decimalLatitude"]
-                if not contains_xy(region, lon, lat):
+                if not contains_xy(local_region, lon, lat):
                     continue
                 observed = datetime.fromtimestamp(record["eventDate"] / 1000, UTC).date()
                 if observed < date(2015, 1, 1):
@@ -105,6 +135,8 @@ def sightings(councils):
                     "provider": provider, "licence": licence, "longitude": lon, "latitude": lat,
                     "source_url": f"https://biocache.ala.org.au/occurrences/{identifier}",
                 }
+                if code == "blackberry":
+                    records[identifier]["source_taxon"] = source_taxon
                 if len(records) == 600:
                     break
             offset += len(page)

@@ -112,3 +112,15 @@ class LocalTests(unittest.TestCase):
             finally:
                 server.shutdown()
                 worker.join()
+
+    def test_blackberry_contains_only_approved_rubus(self):
+        from pipeline.fetch import BLACKBERRY_NAMES
+
+        rows = json.loads(Path("data/public/sightings.json").read_text())
+        blackberry = [row for row in rows if row["species_code"] == "blackberry"]
+        self.assertGreater(len(blackberry), 11)
+        names = {row["source_taxon"] for row in blackberry}
+        self.assertIn("Rubus anglocandicans", names)
+        self.assertNotIn("Rubus parvifolius", names)
+        self.assertNotIn("Rubus parvifolius", BLACKBERRY_NAMES)
+        self.assertLessEqual(names, set(BLACKBERRY_NAMES))
