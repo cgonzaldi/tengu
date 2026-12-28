@@ -1,0 +1,23 @@
+# Local only, never published
+.briefs/
+.env
+.env.*
+!.env.example
+.leak-terms*
+*.key
+*.pem
+
+# Data: raw downloads stay local, small processed sources are committed
+data/raw/
+
+# Python and Node
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+node_modules/
+
+# Test output
+test-results/
+playwright-report/
