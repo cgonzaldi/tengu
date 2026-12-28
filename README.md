@@ -18,7 +18,9 @@ Sightings are a sample of at most 600 records per species, so counts do not comp
 
 For each council area, Tengu calculates an illustrative **gap**: the council's share of all weed sightings minus its share of all work orders, expressed in percentage points to one decimal place. Shares cover every council for the selected period and species. Gap is `null` when either total is zero. Gap is always described as illustrative because sighting volume reflects reporting effort as well as weed presence.
 
-Screenshots and demo recordings: `[pending]`.
+![The Tengu map with every species: council areas shaded by work orders, weed sightings and work order sites](docs/images/map.png)
+
+![The same map filtered to blackberry, with totals and charts for that species](docs/images/blackberry.png)
 
 ## How the parts fit together
 
@@ -57,6 +59,8 @@ Prerequisite: Docker with Compose.
 
 3. Open the map page at `http://127.0.0.1:8502/`.
 4. Confirm the API responds with a valid token at `http://127.0.0.1:8503/rpc/summary`.
+
+If a container does not start again after a stop on Docker Desktop (`error mounting ... no such file or directory`), run `docker compose up -d --force-recreate`. The data is kept.
 
 Secrets live in `.env` only and are never committed to git.
 

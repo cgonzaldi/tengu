@@ -119,7 +119,8 @@ function drawGap(councils) {
 function scaleFor(field, councils) {
   if (field === 'gap') return GAP_SCALE.map(([value, color, label]) => ({ value, color, label }));
   const top = Math.max(...councils.map((row) => row[field]), 0);
-  const step = Math.max(1, Math.ceil(top / RAMP.length / 5) * (top > 25 ? 5 : 1));
+  const round = top > 25 ? 5 : 1;
+  const step = Math.max(1, Math.ceil(top / RAMP.length / round) * round);
   return RAMP.map((color, index) => ({
     value: index * step,
     color,
