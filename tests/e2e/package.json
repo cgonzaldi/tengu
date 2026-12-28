@@ -1,0 +1,20 @@
+{
+  "name": "tengu-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "description": "End-to-end and API tests for Tengu",
+  "type": "module",
+  "scripts": {
+    "mock": "node mock/server.mjs",
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:journeys": "playwright test --project=journeys",
+    "test:record": "RECORD=1 playwright test --project=journeys",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.59.0",
+    "@types/node": "^24.0.0",
+    "typescript": "^5.9.0"
+  }
+}
