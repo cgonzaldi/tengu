@@ -9,17 +9,12 @@
 </head>
 <body>
   <header>
-    <div class="brand"><h1>Tengu</h1><p>Weed sightings and weed control work across Melbourne</p></div>
+    <div class="brand"><h1>Tengu</h1><p>Weed control work, site by site, across Melbourne</p></div>
     <form id="filters" aria-label="Filters">
-      <label>Period
-        <select id="period">
-          <option value="">All dates</option>
-          <option value="2025">2025</option>
-          <option value="2026">2026</option>
-        </select>
-      </label>
-      <label for="species">Species</label><select id="species"><option value="">All species</option></select>
-      <label for="council">Council</label><select id="council"><option value="">All councils</option></select>
+      <label for="client">Client</label><select id="client"><option value="">All clients</option></select>
+      <label for="site">Site</label><select id="site"><option value="">All sites</option></select>
+      <label for="activity">Works</label><select id="activity"><option value="">All works</option></select>
+      <button type="button" id="clear" disabled>Clear filters</button>
     </form>
     <span class="badge">Sample data</span>
   </header>
@@ -28,66 +23,46 @@
 
   <main>
     <section class="map" aria-label="Map">
-      <iframe id="map" title="Council areas, weed sightings, work orders and work logs map"></iframe>
+      <iframe id="map" title="Work logs map"></iframe>
       <div class="legend">
-        <label><input type="checkbox" id="show-sightings" checked> <i class="dot sighting"></i> Weed sightings</label>
-        <label><input type="checkbox" id="show-orders" checked> <i class="dot order"></i> Work orders</label>
         <label><input type="checkbox" id="show-logs" checked> <i class="dot log"></i> Work logs</label>
-        <label class="shade">Work log activity
-          <select id="activity"><option value="">All activities</option></select>
-        </label>
+        <label><input type="checkbox" id="show-orders"> <i class="dot order"></i> Work orders</label>
+        <label><input type="checkbox" id="show-sightings"> <i class="dot sighting"></i> Weed sightings</label>
         <label><input type="checkbox" id="show-councils" checked> <i class="area"></i> Council areas</label>
-        <label class="shade">Shade by
-          <select id="shade">
-            <option value="orders">Work orders</option>
-            <option value="sightings">Sightings</option>
-            <option value="gap">Gap (illustrative)</option>
-          </select>
-        </label>
-        <ol id="scale" aria-label="Council shading"></ol>
       </div>
     </section>
 
     <aside id="dashboard" aria-label="Dashboard">
       <div class="tiles">
-        <div class="tile" role="region" aria-label="Orders"><span>Orders</span><strong data-total="orders">–</strong></div>
-        <div class="tile" role="region" aria-label="Open orders"><span>Open orders</span><strong data-total="open_orders">–</strong></div>
-        <div class="tile" role="region" aria-label="Sites"><span>Sites</span><strong data-total="sites">–</strong></div>
-        <div class="tile" role="region" aria-label="Sightings"><span>Sightings</span><strong data-total="sightings">–</strong></div>
+        <div class="tile" role="region" aria-label="Work logs"><span>Work logs</span><strong id="total-logs">–</strong></div>
+        <div class="tile" role="region" aria-label="Hours"><span>Hours</span><strong id="total-hours">–</strong></div>
+        <div class="tile" role="region" aria-label="Sites"><span>Sites</span><strong id="total-sites">–</strong></div>
+        <div class="tile" role="region" aria-label="Last work"><span>Last work</span><strong id="last-work">–</strong></div>
       </div>
 
-      <section aria-labelledby="month-title">
-        <h2 id="month-title">Orders by month</h2>
-        <div id="by-month" class="columns"></div>
-      </section>
-
-      <section aria-labelledby="status-title">
-        <h2 id="status-title">Orders by status</h2>
-        <div id="by-status" class="bars"></div>
-      </section>
-
-      <section aria-labelledby="activity-title">
-        <h2 id="activity-title">Hours by activity</h2>
-        <p id="log-total" class="finding"></p>
+      <section aria-labelledby="works-title">
+        <h2 id="works-title">Hours by works</h2>
         <div id="by-activity" class="bars"></div>
       </section>
 
-      <section aria-labelledby="gap-title">
-        <h2 id="gap-title">Sightings compared with work</h2>
-        <p id="gap-highlight" class="finding"></p>
-        <table aria-label="Gap comparison">
-          <thead><tr><th>Council</th><th>Sightings</th><th>Orders</th><th>Gap</th></tr></thead>
-          <tbody id="gap-rows"></tbody>
-        </table>
-        <p class="note">Gap is illustrative: a council's share of sightings minus its share of orders, in percentage points.</p>
+      <section aria-labelledby="month-title">
+        <h2 id="month-title">Hours by month</h2>
+        <div id="by-month" class="columns"></div>
       </section>
+      <p class="note">Select a bar in any chart to filter by it. Select it again to clear it.</p>
     </aside>
+
+    <section id="sites" aria-labelledby="sites-title">
+      <h2 id="sites-title">Hours by site</h2>
+      <p id="sites-finding" class="finding"></p>
+      <div id="by-site" class="columns"></div>
+    </section>
   </main>
 
   <footer>
-    Work orders, work logs and sites are invented, and Cristobal-Eco-Lab is not a real company. Sightings are a sample of at most 600
-    records per species, so counts do not show which weed is more common. Sightings: Atlas of Living Australia and its data
-    providers. Council areas: Australian Bureau of Statistics, CC BY 4.0. Map: GeoLibre, OpenFreeMap, OpenStreetMap contributors.
+    Work logs, work orders and sites are invented, and the client, Cristobal-Eco-Lab, is not a real company. Sightings are a sample
+    of at most 600 records per species: Atlas of Living Australia and its data providers. Council areas: Australian Bureau of
+    Statistics, CC BY 4.0. Map: GeoLibre, OpenFreeMap, OpenStreetMap contributors.
   </footer>
   <div id="tip" role="status" hidden></div>
 </body>

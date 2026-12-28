@@ -1,150 +1,85 @@
 import { expect, test } from '@playwright/test';
-import { fetchGatewayJson, type SummaryResponse } from '../helpers/api';
+import { fetchGatewayJson, type GeoJsonFeatureCollection, type WorkLogProperties } from '../helpers/api';
 import { pause } from '../helpers/pacing';
 import { TenguPage } from '../pages/tengu';
 
+const totalsOf = (logs: WorkLogProperties[]) => ({
+  logs: logs.length,
+  hours: Math.round(logs.reduce((sum, log) => sum + log.hours, 0)),
+  sites: new Set(logs.map((log) => log.site_id)).size,
+});
+
 test.describe('Tengu user journeys', () => {
-  test('1. Open the map: layers, tiles and Sample data label are visible', async ({ page, request }) => {
+  let logs: WorkLogProperties[];
+
+  test.beforeEach(async ({ request }) => {
+    const reply = await fetchGatewayJson<GeoJsonFeatureCollection<WorkLogProperties>>(request, 'work_logs_geojson');
+    logs = reply.features.map((feature) => feature.properties);
+  });
+
+  test('1. Open the page: work logs come first, and the totals match the API', async ({ page }) => {
     const tengu = new TenguPage(page);
-    const summary = await fetchGatewayJson<SummaryResponse>(request, 'summary');
-
     await tengu.open();
-    await pause(page, 1400);
-
     await expect(tengu.sampleDataLabel()).toBeVisible();
     await expect(tengu.map()).toBeVisible();
-
-    await expect(tengu.layerToggle('Council areas')).toBeVisible();
-    await expect(tengu.layerToggle('Weed sightings')).toBeVisible();
-    await expect(tengu.layerToggle('Work orders')).toBeVisible();
-
-    await expect(tengu.ordersByMonthChart()).toBeVisible();
-    await expect(tengu.ordersByStatusChart()).toBeVisible();
-
-    const tiles = await tengu.readAllTiles();
-    expect(tiles).toEqual(summary.totals);
-
-    // Briefly toggle sightings off and back on so a viewer can see the layers respond.
-    await tengu.layerToggle('Weed sightings').uncheck();
-    await pause(page, 800);
-    await tengu.layerToggle('Weed sightings').check();
-    await pause(page, 1200);
-  });
-
-  test('2. Filter by species: totals change and match the API', async ({ page, request }) => {
-    const tengu = new TenguPage(page);
-    const baseline = await fetchGatewayJson<SummaryResponse>(request, 'summary');
-    const candidate = baseline.by_species.find(
-      (s) => s.orders !== baseline.totals.orders || s.sightings !== baseline.totals.sightings,
-    );
-    expect(candidate).toBeDefined();
-
-    const filtered = await fetchGatewayJson<SummaryResponse>(request, 'summary', {
-      p_species: candidate!.species_code,
-    });
-
-    await tengu.open();
-    await pause(page, 1200);
-
-    const beforeTiles = await tengu.readAllTiles();
-    expect(beforeTiles).toEqual(baseline.totals);
-
-    await tengu.selectSpecies(candidate!.common_name);
-    await expect
-      .poll(async () => tengu.readAllTiles(), { timeout: 10_000 })
-      .toEqual(filtered.totals);
-    await pause(page, 1600);
-
-    const afterTiles = await tengu.readAllTiles();
-    expect(afterTiles).not.toEqual(beforeTiles);
-
-    await tengu.clearSpecies();
-    await expect
-      .poll(async () => tengu.readAllTiles(), { timeout: 10_000 })
-      .toEqual(baseline.totals);
-    await pause(page, 1000);
-  });
-
-  test('3. Choose a council: its totals match the API', async ({ page, request }) => {
-    const tengu = new TenguPage(page);
-    const baseline = await fetchGatewayJson<SummaryResponse>(request, 'summary');
-    const candidate = baseline.by_council.find((c) => c.orders > 0 && c.sightings > 0) ?? baseline.by_council[0];
-    expect(candidate).toBeDefined();
-
-    const filtered = await fetchGatewayJson<SummaryResponse>(request, 'summary', {
-      p_council: candidate.lga_code,
-    });
-
-    await tengu.open();
-    await pause(page, 1200);
-
-    await tengu.selectCouncil(candidate.lga_name);
-    await expect
-      .poll(async () => tengu.readAllTiles(), { timeout: 10_000 })
-      .toEqual(filtered.totals);
-    await pause(page, 1600);
-
-    expect(await tengu.readTileValue('Orders')).toBe(candidate.orders);
-    expect(await tengu.readTileValue('Open orders')).toBe(candidate.open_orders);
-    expect(await tengu.readTileValue('Sites')).toBe(candidate.sites);
-    expect(await tengu.readTileValue('Sightings')).toBe(candidate.sightings);
-
-    await tengu.clearCouncil();
-    await expect
-      .poll(async () => tengu.readAllTiles(), { timeout: 10_000 })
-      .toEqual(baseline.totals);
-    await pause(page, 1000);
-  });
-
-  test('4. Compare the gap: council with the highest gap is found and described as illustrative', async ({
-    page,
-    request,
-  }) => {
-    const tengu = new TenguPage(page);
-    const summary = await fetchGatewayJson<SummaryResponse>(request, 'summary');
-    const ranked = [...summary.by_council]
-      .filter((c): c is typeof c & { gap: number } => c.gap !== null)
-      .sort((a, b) => b.gap - a.gap);
-    expect(ranked.length).toBeGreaterThan(0);
-
-    const highest = ranked[0];
-
-    await tengu.open();
-    await pause(page, 1400);
-
-    await expect(tengu.gapSectionText().first()).toBeVisible();
-    await expect(tengu.gapTable()).toBeVisible();
-    await expect(tengu.gapTable()).toContainText(highest.lga_name);
-    await expect(tengu.gapHighlight()).toContainText(highest.lga_name);
-    await expect(tengu.gapHighlight()).toContainText(/illustrative/i);
-
-    await tengu.gapHighlight().scrollIntoViewIfNeeded();
-    await pause(page, 1400);
-
-    await tengu.selectCouncil(highest.lga_name);
-    await expect
-      .poll(async () => tengu.readTileValue('Sightings'), { timeout: 10_000 })
-      .toBe(highest.sightings);
-    await expect(tengu.readTileValue('Orders')).resolves.toBe(highest.orders);
-    await pause(page, 1600);
-  });
-
-  test('5. See the work logs: hours by activity match the API', async ({ page, request }) => {
-    const tengu = new TenguPage(page);
-    const text = ({ logs, hours }: SummaryResponse['work_logs']) =>
-      logs ? `${logs.toLocaleString('en-AU')} work logs, ${hours.toLocaleString('en-AU')} hours.` : 'No work logs match these filters.';
-    const all = await fetchGatewayJson<SummaryResponse>(request, 'summary');
-    const council = all.by_council.find((c) => c.orders > 0)!;
-    const one = await fetchGatewayJson<SummaryResponse>(request, 'summary', { p_council: council.lga_code });
-
-    await tengu.open();
     await expect(tengu.layerToggle('Work logs')).toBeChecked();
-    await expect(tengu.hoursByActivityChart()).toContainText(text(all.work_logs));
-    await tengu.hoursByActivityChart().scrollIntoViewIfNeeded();
-    await pause(page, 1600);
+    await expect(tengu.layerToggle('Council areas')).toBeChecked();
+    await expect(tengu.layerToggle('Work orders')).not.toBeChecked();
+    await expect(tengu.layerToggle('Weed sightings')).not.toBeChecked();
+    expect(await tengu.totals()).toEqual(totalsOf(logs));
+    await expect(tengu.bars('Hours by site')).toHaveCount(totalsOf(logs).sites);
+    await pause(page, 2000);
+  });
 
-    await tengu.selectCouncil(council.lga_name);
-    await expect(tengu.hoursByActivityChart()).toContainText(text(one.work_logs));
-    await pause(page, 1600);
+  test('2. Filter by client: totals, histogram and site list follow', async ({ page }) => {
+    const tengu = new TenguPage(page);
+    const client = logs[0].client;
+    const expected = totalsOf(logs.filter((log) => log.client === client));
+    await tengu.open();
+    await pause(page, 1200);
+    await tengu.filter('Client').selectOption(client);
+    await expect.poll(() => tengu.totals()).toEqual(expected);
+    await expect(tengu.bars('Hours by site')).toHaveCount(expected.sites);
+    await expect(tengu.filter('Site').locator('option')).toHaveCount(expected.sites + 1);
+    await pause(page, 1800);
+  });
+
+  test('3. Pick a site in the histogram, then clear it', async ({ page }) => {
+    const tengu = new TenguPage(page);
+    await tengu.open();
+    await pause(page, 1200);
+    const highest = tengu.bars('Hours by site').first();
+    const siteId = (await highest.getAttribute('data-key'))!;
+    const hoursAt = (id: string) => logs.filter((log) => log.site_id === id).reduce((sum, log) => sum + log.hours, 0);
+    expect(hoursAt(siteId)).toBe(Math.max(...logs.map((log) => hoursAt(log.site_id))));
+
+    await highest.click();
+    await expect.poll(() => tengu.totals()).toEqual(totalsOf(logs.filter((log) => log.site_id === siteId)));
+    await expect(tengu.filter('Site')).toHaveValue(siteId);
+    await expect(highest).toHaveAttribute('aria-pressed', 'true');
+    await expect(tengu.bars('Hours by site')).toHaveCount(totalsOf(logs).sites);
+    await pause(page, 1800);
+
+    await highest.click();
+    await expect.poll(() => tengu.totals()).toEqual(totalsOf(logs));
+    await pause(page, 1000);
+  });
+
+  test('4. Combine works, month and client, then clear everything', async ({ page }) => {
+    const tengu = new TenguPage(page);
+    const sample = logs[0];
+    await tengu.open();
+    await tengu.filter('Works').selectOption(sample.activity);
+    await expect.poll(() => tengu.totals()).toEqual(totalsOf(logs.filter((log) => log.activity === sample.activity)));
+    await pause(page, 1500);
+    await tengu.chart('Hours by month').locator(`[data-key="${sample.month}"]`).click();
+    await tengu.filter('Client').selectOption(sample.client);
+    await expect.poll(() => tengu.totals()).toEqual(totalsOf(logs.filter((log) =>
+      log.activity === sample.activity && log.month === sample.month && log.client === sample.client)));
+    await pause(page, 1500);
+    await tengu.clearFilters().click();
+    await expect.poll(() => tengu.totals()).toEqual(totalsOf(logs));
+    await expect(tengu.clearFilters()).toBeDisabled();
+    await pause(page, 1000);
   });
 });

@@ -17,7 +17,7 @@ PROPERTIES = {
     "councils_geojson": "lga_code lga_name sightings orders open_orders sites gap",
     "sightings_geojson": "sighting_id species_code common_name observed_on lga_code lga_name provider licence source_url",
     "work_orders_geojson": "order_id site_name asset_type lga_code lga_name scheduled_on month order_type status species tasks description operator",
-    "work_logs_geojson": "log_id order_id worked_on month activity activity_name people hours note site_name asset_type lga_code lga_name species operator",
+    "work_logs_geojson": "log_id order_id worked_on month activity activity_name people hours note site_id client site_name asset_type lga_code lga_name species operator",
 }
 
 

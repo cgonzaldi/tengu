@@ -15,6 +15,7 @@ class LocalTests(unittest.TestCase):
         first = generate()
         self.assertEqual(first, generate())
         self.assertEqual(len(first["site"]), 240)
+        self.assertEqual({row[5] for row in first["site"]}, {"Cristobal-Eco-Lab"})
         self.assertEqual(len(first["work_order"]), 1200)
         for table in ("work_order_species", "work_order_task"):
             counts = Counter(row[0] for row in first[table])

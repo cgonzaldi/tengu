@@ -3,25 +3,17 @@
 
 const HOME = { center: [145.1, -37.88], zoom: 8.7, duration: 600 };
 
-function boundsOf(collection) {
-  const box = [180, 90, -180, -90];
-  const visit = (value) => {
-    if (typeof value[0] === 'number') {
-      box[0] = Math.min(box[0], value[0]); box[1] = Math.min(box[1], value[1]);
-      box[2] = Math.max(box[2], value[0]); box[3] = Math.max(box[3], value[1]);
-    } else value.forEach(visit);
-  };
-  collection.features.forEach((feature) => visit(feature.geometry.coordinates));
-  return box;
+function boundsOf(points) {
+  const [xs, ys] = [points.map(([x]) => x), points.map(([, y]) => y)];
+  const edge = 0.01; // about a kilometre, so a single point still gives an area
+  return [Math.min(...xs) - edge, Math.min(...ys) - edge, Math.max(...xs) + edge, Math.max(...ys) + edge];
 }
 
 export function connectMap(frame) {
   const waiting = new Map();
-  const drawn = new Set();
-  const visible = { sightings: true, orders: true, logs: true, councils: true };
   let sequence = 0;
-  let current = null;
-  let lastCouncil = '';
+  let latest = 0;
+  let framed = '';
 
   const ready = new Promise((resolve, reject) => {
     setTimeout(() => reject(new Error('The map did not start')), 45000);
@@ -60,61 +52,21 @@ export function connectMap(frame) {
   const loaded = projectReady();
   loaded.catch(() => {});
 
-  function pointFilter(dateField, speciesTest, view, extra = []) {
-    const tests = [...extra];
-    if (view.from) tests.push(['>=', ['get', dateField], view.from], ['<=', ['get', dateField], view.to]);
-    if (view.species) tests.push(speciesTest);
-    if (view.council) tests.push(['==', ['get', 'lga_code'], view.council]);
-    return tests.length ? ['all', ...tests] : null;
-  }
-
-  async function show(view) {
+  async function show(picked, rows) {
+    const turn = ++latest;
     await loaded;
-    if (!view.isCurrent()) return;
-    // GeoLibre cannot change a layer's data, so each new view adds its own council layer and hides the last one.
-    const id = `councils-${view.key}`;
-    if (!drawn.has(id)) {
-      drawn.add(id);
-      await send('addLayer', { spec: {
-        id, name: 'Council areas', type: 'geojson', source: { type: 'geojson' }, geojson: view.councils,
-        visible: visible.councils, beforeId: 'sightings',
-        capabilities: { query: true, create: false, update: false, delete: false },
-        popup: {
-          titleField: 'lga_name', showFeatureId: false,
-          fields: [
-            { field: 'orders', label: 'Orders' }, { field: 'open_orders', label: 'Open orders' },
-            { field: 'sites', label: 'Sites' }, { field: 'sightings', label: 'Sightings' },
-            { field: 'gap', label: 'Gap (illustrative)' },
-          ],
-        },
-        style: {
-          fillColor: view.scale[0].color, fillOpacity: 0.65, strokeColor: '#1C2A22', strokeWidth: 0.8,
-          vectorStyleMode: 'graduated', vectorStyleProperty: view.field,
-          vectorStyleStops: view.scale.map(({ value, color }) => ({ value, color })),
-        },
-      } });
-    }
-    const previous = current;
-    current = id;
-    await send('setLayerVisibility', { layerId: id, visible: visible.councils });
-    if (previous && previous !== id) await send('setLayerVisibility', { layerId: previous, visible: false });
-    await send('setFilter', { layerId: 'sightings',
-      expression: pointFilter('observed_on', ['==', ['get', 'species_code'], view.species], view) });
-    await send('setFilter', { layerId: 'orders',
-      expression: pointFilter('scheduled_on', ['in', view.speciesName, ['get', 'species']], view) });
-    await send('setFilter', { layerId: 'logs',
-      expression: pointFilter('worked_on', ['in', view.speciesName, ['get', 'species']], view,
-        view.activity ? [['==', ['get', 'activity'], view.activity]] : []) });
-    if (view.council !== lastCouncil) {
-      lastCouncil = view.council;
-      await send('setView', view.council ? { bbox: boundsOf(view.councils) } : HOME);
-    }
+    if (turn !== latest) return;
+    const tests = Object.entries(picked).filter(([, value]) => value).map(([field, value]) => ['==', ['get', field], value]);
+    await send('setFilter', { layerId: 'logs', expression: tests.length ? ['all', ...tests] : null });
+    // Move only when the place changes, not when the works or the month do.
+    const place = picked.site_id || picked.client;
+    if (turn !== latest || place === framed) return;
+    framed = place;
+    await send('setView', place && rows.length ? { bbox: boundsOf(rows.map((log) => log.point)) } : HOME);
   }
 
-  function toggle(layer, on) {
-    visible[layer] = on;
-    const layerId = layer === 'councils' ? current : layer;
-    if (layerId) loaded.then(() => send('setLayerVisibility', { layerId, visible: on })).catch(console.error);
+  function toggle(layerId, visible) {
+    loaded.then(() => send('setLayerVisibility', { layerId, visible })).catch(console.error);
   }
 
   return { show, toggle };

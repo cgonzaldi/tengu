@@ -2,25 +2,24 @@
 
 Tengu is an open-source map platform on PostGIS by Shinrinyoku Tech (SYT). It brings together public weed sighting records, local council boundaries (LGA polygons), and field work orders behind a read-only API secured with bearer tokens.
 
-> **Sample data notice.** All work orders, sites, tasks and work logs in this repository are invented sample records. The operator named in those records, `Cristobal-Eco-Lab`, is not a real company. No real client, water authority, contractor or observer is named. `active_ingredient` stays in the database and is not returned by the API; anything that displays it later must carry the words "Example only, not application advice".
+> **Sample data notice.** All work orders, sites, tasks and work logs in this repository are invented sample records. The client and operator named in those records, `Cristobal-Eco-Lab`, is not a real company. No real client, water authority, contractor or observer is named. `active_ingredient` stays in the database and is not returned by the API; anything that displays it later must carry the words "Example only, not application advice".
 
 ## What Tengu shows
 
-The web interface displays four map layers, four dashboard tiles, three charts, and filters:
+The page answers one question: what work was done, and at which sites?
 
-- **Layers:** `Council areas`, `Weed sightings`, `Work orders`, `Work logs`.
-- **Dashboard tiles:** `Orders`, `Open orders`, `Sites`, `Sightings`.
-- **Charts:** `Orders by month`, `Orders by status`, `Hours by activity`.
-- **Selectors:** `Period`, `Species`, `Council`, and `Work log activity` for the map.
+- **Filters:** `Client`, `Site`, `Works`. Every bar in the charts is a filter too.
+- **Histogram of sites:** `Hours by site`, one bar per site, highest first.
+- **Charts:** `Hours by works`, `Hours by month`.
+- **Totals:** `Work logs`, `Hours`, `Sites`, `Last work`.
+- **Map layers:** `Work logs` and `Council areas`. Turn on `Work orders` and `Weed sightings` for context.
 - **Always-visible label:** `Sample data`.
 
-Sightings are a sample of at most 600 records per species, so counts do not compare how common two species are. Both the web page and this README state that limit.
+![The Tengu page: work logs on the map, hours by works and month, and the histogram of sites](docs/images/map.png)
 
-For each council area, Tengu calculates an illustrative **gap**: the council's share of all weed sightings minus its share of all work orders, expressed in percentage points to one decimal place. Shares cover every council for the selected period and species. Gap is `null` when either total is zero. Gap is always described as illustrative because sighting volume reflects reporting effort as well as weed presence.
+![The same page with one site selected](docs/images/site.png)
 
-![The Tengu map with every species: council areas shaded by work orders, weed sightings, work order sites and work logs](docs/images/map.png)
-
-![The same map filtered to blackberry, with totals and charts for that species](docs/images/blackberry.png)
+The API also compares sightings with work. For each council area it returns an illustrative **gap**: the council's share of all weed sightings minus its share of all work orders, in percentage points to one decimal place. Gap is `null` when either total is zero. It is illustrative because sighting volume reflects reporting effort as well as weed presence. Sightings are a sample of at most 600 records per species, so counts do not compare how common two species are.
 
 ## How the parts fit together
 
@@ -96,7 +95,7 @@ Send the token in the `Authorization` header to `http://127.0.0.1:8503/rpc/<func
 | `councils_geojson` | GeoJSON FeatureCollection of council polygons (`lga_code`, `lga_name`, `sightings`, `orders`, `open_orders`, `sites`, `gap`) |
 | `sightings_geojson` | GeoJSON FeatureCollection of sighting points (`sighting_id`, `species_code`, `common_name`, `observed_on`, `lga_code`, `lga_name`, `provider`, `licence`, `source_url`) |
 | `work_orders_geojson` | GeoJSON FeatureCollection of work order points at each site (`order_id`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `scheduled_on`, `month`, `order_type`, `status`, `species`, `tasks`, `description`, `operator`) |
-| `work_logs_geojson` | GeoJSON FeatureCollection of daily work logs near each site (`log_id`, `order_id`, `worked_on`, `month`, `activity`, `activity_name`, `people`, `hours`, `note`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `species`, `operator`) |
+| `work_logs_geojson` | GeoJSON FeatureCollection of daily work logs near each site (`log_id`, `order_id`, `worked_on`, `month`, `activity`, `activity_name`, `people`, `hours`, `note`, `site_id`, `client`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `species`, `operator`) |
 | `summary` | JSON object with `sample_data`, `totals`, `by_month`, `by_status`, `by_species`, `by_council`, and `work_logs` |
 
 All five functions accept the same optional query parameters:
@@ -152,7 +151,7 @@ Run the API checks against the large mock dataset (5,000 sightings across 10 spe
 npm run test:api:large
 ```
 
-Run the five user journeys and record one `1920 x 1080` WebM video per journey, with steady pacing pauses:
+Run the four user journeys and record one `1920 x 1080` WebM video per journey, with steady pacing pauses:
 
 ```sh
 npm run test:record
@@ -176,7 +175,7 @@ TENGU_WRONG_ROLE_TOKEN="<mismatched-role-token>" \
 npm test
 ```
 
-Page selectors are kept in one file, [tests/e2e/pages/tengu.ts](tests/e2e/pages/tengu.ts), so adapting the suite to the GeoLibre interface requires editing only that file.
+Page selectors are kept in one file, [tests/e2e/pages/tengu.ts](tests/e2e/pages/tengu.ts).
 
 ### Browser system packages
 

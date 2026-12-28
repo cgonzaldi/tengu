@@ -20,6 +20,8 @@ TASKS = {
     "litter_removal": (10, "litter_removal"),
     "watering": (10, "watering"),
 }
+# The invented client. Every sample site belongs to it.
+CLIENT = "Cristobal-Eco-Lab"
 NOTES = {
     "chemical_spray": ("Spot sprayed regrowth along the edge.", "Sprayed the marked patches. Check again in six weeks."),
     "hand_weeding": ("Pulled seedlings between the plantings.", "Hand weeded the wet ground where spraying does not suit."),
@@ -85,7 +87,7 @@ def generate_logs(sites, orders, tasks, polygons):
             continue
         activities = planned[order_id] if status == "completed" else planned[order_id][:1]
         start = date.fromisoformat(scheduled) + timedelta(days=rng.randint(0, 10))
-        _, _, _, x, y = places[site_id]
+        x, y = places[site_id][3:5]
         for activity in activities:
             # New plants are watered on several visits. Other work takes a day or two in a row.
             visits, gap = (rng.randint(2, 5), 7) if activity == "watering" else (rng.choices((1, 2, 3), (65, 25, 10))[0], 1)
@@ -114,7 +116,7 @@ def generate(public=PUBLIC):
         prefix = rng.choice(("Wattleglass", "Copperfern", "Paperwing", "Silverreed", "Moss Lantern"))
         asset = rng.choice(ASSETS)
         name = f"{prefix} {asset.replace('_', ' ').title()} {number:03}"
-        sites.append([f"S{number:04}", name, asset, x, y])
+        sites.append([f"S{number:04}", name, asset, x, y, CLIENT])
         polygons[f"S{number:04}"] = feature["geometry"]["coordinates"]
 
     days = [date(2025, 1, 1) + timedelta(days=offset) for offset in range(730)]

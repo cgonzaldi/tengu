@@ -1,19 +1,31 @@
 import { connectMap } from './map.js';
 
 const $ = (id) => document.getElementById(id);
-const number = new Intl.NumberFormat('en-AU');
-const signed = new Intl.NumberFormat('en-AU', { signDisplay: 'exceptZero', minimumFractionDigits: 1 });
-const STATUS = { planned: 'Planned', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' };
-const ACTIVITY = {
-  chemical_spray: 'Chemical spray', brushcutting: 'Brushcutting', hand_weeding: 'Hand weeding', cut_and_paint: 'Cut and paint',
-  planting: 'Planting', litter_removal: 'Litter removal', watering: 'Watering',
-};
-const RAMP = ['#E8EEDD', '#C3D4AE', '#93B37F', '#5E8F5A', '#2F5D46'];
-// Two hues with a neutral middle: more work than sightings, balanced, more sightings than work.
-const GAP_SCALE = [[-100, '#7A5A43', 'More work'], [-3, '#C2AD9C', ''], [-1, '#E2DDD2', 'Balanced'], [1, '#8FB0B8', ''], [3, '#346B7A', 'More sightings']];
+const number = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 0 });
+const monthName = (key, style = 'long') => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-AU', { month: style, year: 'numeric' });
 
 const map = connectMap($('map'));
-let latest = 0;
+const picked = { client: '', site_id: '', activity: '', month: '' };
+const SELECTS = { client: 'client', site: 'site_id', activity: 'activity' };
+let logs = [];
+let siteNames = new Map();
+
+// Every log that passes the filters. A chart leaves its own filter out, so its other bars stay available.
+function matching(except) {
+  const tests = Object.entries(picked).filter(([field, value]) => value && field !== except);
+  return logs.filter((log) => tests.every(([field, value]) => log[field] === value));
+}
+
+function hoursBy(field) {
+  const rows = new Map();
+  for (const log of matching(field)) {
+    const row = rows.get(log[field]) ?? { key: log[field], hours: 0, logs: 0 };
+    row.hours += log.hours;
+    row.logs += 1;
+    rows.set(log[field], row);
+  }
+  return [...rows.values()].sort((a, b) => b.hours - a.hours || a.key.localeCompare(b.key));
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -22,32 +34,30 @@ function element(tag, text, className) {
   return node;
 }
 
-function filters() {
-  const year = $('period').value;
-  const query = new URLSearchParams();
-  if (year) { query.set('p_from', `${year}-01-01`); query.set('p_to', `${year}-12-31`); }
-  if ($('species').value) query.set('p_species', $('species').value);
-  if ($('council').value) query.set('p_council', $('council').value);
-  return query;
+function pick(field, value) {
+  picked[field] = picked[field] === value ? '' : value;
+  // A site belongs to one client, so a new client may rule out the chosen site.
+  if (field === 'client' && picked.client && !logs.some((log) => log.site_id === picked.site_id && log.client === picked.client)) picked.site_id = '';
+  refresh();
 }
 
-async function read(name, query) {
-  const response = await fetch(`/api/rpc/${name}?${query}`);
-  if (!response.ok) throw new Error(`${name}: ${response.status}`);
-  return response.json();
-}
-
-function slot(label, value, unit = 'orders') {
-  const node = element('div', undefined, 'slot');
-  const text = `${number.format(value)} ${unit}, ${label}`;
-  node.tabIndex = 0;
-  node.setAttribute('role', 'img');
+// One bar: a button as tall or as wide as its track, so thin bars are still easy to hit.
+function bar(field, row, name, size, share) {
+  const node = element('button', undefined, 'slot');
+  const text = `${name}: ${number.format(row.hours)} hours, ${number.format(row.logs)} ${row.logs === 1 ? 'log' : 'logs'}`;
+  node.type = 'button';
+  node.dataset.key = row.key;
   node.setAttribute('aria-label', text);
+  node.setAttribute('aria-pressed', String(picked[field] === row.key));
+  if (picked[field] && picked[field] !== row.key) node.classList.add('dim');
+  const mark = element('span', undefined, 'mark');
+  mark.style[size] = `${share}%`;
+  node.append(mark);
   const show = () => {
     const box = node.getBoundingClientRect();
     $('tip').textContent = text;
     $('tip').hidden = false;
-    $('tip').style.left = `${Math.min(box.left, innerWidth - $('tip').offsetWidth - 8)}px`;
+    $('tip').style.left = `${Math.max(8, Math.min(box.left, innerWidth - $('tip').offsetWidth - 8))}px`;
     $('tip').style.top = `${box.top - 34}px`;
   };
   const hide = () => { $('tip').hidden = true; };
@@ -55,158 +65,108 @@ function slot(label, value, unit = 'orders') {
   node.addEventListener('focus', show);
   node.addEventListener('pointerleave', hide);
   node.addEventListener('blur', hide);
+  node.addEventListener('click', () => { hide(); pick(field, row.key); });
   return node;
 }
 
-// The API lists only months with data. Fill the rest, so the chart keeps true spacing in time.
-function monthsWithOrders(rows) {
-  const known = new Map(rows.filter((row) => row.orders > 0).map((row) => [row.month, row]));
-  if (!known.size) return [];
-  const [first, last] = [[...known.keys()].at(0), [...known.keys()].at(-1)];
-  const months = [];
-  let [year, month] = first.split('-').map(Number);
-  for (let key = first; key <= last;) {
-    months.push(known.get(key) ?? { month: key, orders: 0 });
-    month += 1;
-    if (month > 12) { month = 1; year += 1; }
-    key = `${year}-${String(month).padStart(2, '0')}`;
-  }
-  return months;
+function empty(id) {
+  if (!$(id).childElementCount) $(id).append(element('p', 'No work logs match these filters.', 'empty'));
 }
 
-function drawMonths(rows) {
-  const months = monthsWithOrders(rows);
-  const top = Math.max(...months.map((row) => row.orders), 0);
-  const highest = months.find((row) => row.orders === top);
-  $('by-month').replaceChildren(...months.map((row, index) => {
-    const date = new Date(`${row.month}-01T00:00:00`);
-    const node = slot(date.toLocaleDateString('en-AU', { month: 'long', year: 'numeric' }), row.orders);
-    const mark = element('div', undefined, 'mark');
-    mark.style.height = `${(row.orders / top) * 85}%`;
-    node.append(mark);
-    if (row === highest) {
-      const value = element('b', number.format(row.orders));
-      value.style.bottom = '87%';
-      node.append(value);
-    }
-    if (index === 0 || row.month.endsWith('-01')) node.append(element('small', row.month.slice(0, 4)));
+function drawSites() {
+  const rows = hoursBy('site_id');
+  const top = rows[0]?.hours ?? 1;
+  $('by-site').replaceChildren(...rows.map((row, index) => {
+    const node = bar('site_id', row, siteNames.get(row.key), 'height', (row.hours / top) * 85);
+    if (index === 0) node.append(element('b', number.format(row.hours)));
     return node;
   }));
-  if (!months.length) $('by-month').append(element('p', 'No orders match these filters.', 'empty'));
+  empty('by-site');
+  const chosen = rows.find((row) => row.key === picked.site_id);
+  const total = rows.reduce((sum, row) => sum + row.hours, 0);
+  let half = 0;
+  let running = 0;
+  while (running < total / 2) running += rows[half++].hours;
+  if (chosen) $('sites-finding').textContent = `${siteNames.get(chosen.key)}: ${number.format(chosen.hours)} hours, number ${rows.indexOf(chosen) + 1} of ${rows.length} sites.`;
+  else if (rows.length > 1) $('sites-finding').textContent = `${half} of ${rows.length} sites took half of the hours. Highest: ${siteNames.get(rows[0].key)}, ${number.format(rows[0].hours)} hours.`;
+  else $('sites-finding').textContent = rows.length ? `${siteNames.get(rows[0].key)}: ${number.format(rows[0].hours)} hours.` : '';
 }
 
-function drawStatuses(rows) {
-  const top = Math.max(...rows.map((row) => row.orders), 1);
-  $('by-status').replaceChildren(...Object.keys(STATUS).flatMap((key) => {
-    const { orders } = rows.find((row) => row.status === key);
-    const node = slot(STATUS[key].toLowerCase(), orders);
-    const mark = element('div', undefined, 'mark');
-    mark.style.width = `${(orders / top) * 80}%`;
-    node.append(mark, element('span', number.format(orders)));
-    return [element('span', STATUS[key]), node];
+function drawMonths(allMonths) {
+  const known = new Map(hoursBy('month').map((row) => [row.key, row]));
+  const top = Math.max(...[...known.values()].map((row) => row.hours), 1);
+  // Months without work stay in the chart, so it keeps true spacing in time.
+  $('by-month').replaceChildren(...allMonths.map((key, index) => {
+    const row = known.get(key) ?? { key, hours: 0, logs: 0 };
+    const node = bar('month', row, monthName(key), 'height', (row.hours / top) * 85);
+    if (row.hours === top) node.append(element('b', number.format(row.hours)));
+    if (index === 0 || key.endsWith('-01')) node.append(element('small', key.slice(0, 4)));
+    return node;
   }));
 }
 
-function drawActivities({ logs, hours, by_activity: rows }) {
-  $('log-total').textContent = logs ? `${number.format(logs)} work logs, ${number.format(hours)} hours.` : 'No work logs match these filters.';
-  const top = Math.max(...rows.map((row) => row.hours), 1);
+function drawWorks(names) {
+  const rows = hoursBy('activity');
+  const top = rows[0]?.hours ?? 1;
   $('by-activity').replaceChildren(...rows.flatMap((row) => {
-    const name = ACTIVITY[row.activity];
-    const node = slot(`${name.toLowerCase()}, ${number.format(row.logs)} logs`, row.hours, 'hours');
-    const mark = element('div', undefined, 'mark');
-    mark.style.width = `${(row.hours / top) * 75}%`;
-    node.append(mark, element('span', number.format(row.hours)));
-    return [element('span', name), node];
+    const node = bar('activity', row, names.get(row.key), 'width', (row.hours / top) * 80);
+    node.append(element('span', number.format(row.hours)));
+    return [element('span', names.get(row.key)), node];
   }));
+  empty('by-activity');
 }
 
-function drawGap(councils) {
-  const ranked = councils.filter((row) => row.gap !== null && row.sightings + row.orders > 0).sort((a, b) => b.gap - a.gap);
-  $('gap-rows').replaceChildren(...ranked.slice(0, 5).map((row) => {
-    const line = element('tr');
-    line.append(element('td', row.lga_name), element('td', number.format(row.sightings)),
-      element('td', number.format(row.orders)), element('td', signed.format(row.gap)));
-    return line;
-  }));
-  if (!ranked.length) $('gap-highlight').textContent = 'There is not enough data to compare for these filters.';
-  else if (ranked.length === 1) $('gap-highlight').textContent = `Illustrative gap for ${ranked[0].lga_name}: ${signed.format(ranked[0].gap)} points.`;
-  else $('gap-highlight').textContent = `Highest illustrative gap: ${ranked[0].lga_name}, ${signed.format(ranked[0].gap)} points.`;
+let months = [];
+let works = new Map();
+
+function refresh() {
+  const rows = matching();
+  $('total-logs').textContent = number.format(rows.length);
+  $('total-hours').textContent = number.format(rows.reduce((sum, log) => sum + log.hours, 0));
+  $('total-sites').textContent = number.format(new Set(rows.map((log) => log.site_id)).size);
+  const last = rows.reduce((latest, log) => (log.month > latest ? log.month : latest), '');
+  $('last-work').textContent = last ? monthName(last, 'short') : '–';
+  // The site list follows the client.
+  const names = [...new Map(logs.filter((log) => !picked.client || log.client === picked.client).map((log) => [log.site_id, log.site_name]))];
+  $('site').replaceChildren(new Option('All sites', ''), ...names.sort((a, b) => a[1].localeCompare(b[1])).map(([id, name]) => new Option(name, id)));
+  for (const [id, field] of Object.entries(SELECTS)) $(id).value = picked[field];
+  $('clear').disabled = !Object.values(picked).some(Boolean);
+  drawSites();
+  drawMonths(months);
+  drawWorks(works);
+  map.show({ ...picked }, rows).catch(fail);
 }
 
-function scaleFor(field, councils) {
-  if (field === 'gap') return GAP_SCALE.map(([value, color, label]) => ({ value, color, label }));
-  const top = Math.max(...councils.map((row) => row[field]), 0);
-  const round = top > 25 ? 5 : 1;
-  const step = Math.max(1, Math.ceil(top / RAMP.length / round) * round);
-  return RAMP.map((color, index) => ({
-    value: index * step,
-    color,
-    label: index === RAMP.length - 1 ? `${number.format(index * step)} or more` : step === 1 ? `${index}` : `${number.format(index * step)}–${number.format((index + 1) * step - 1)}`,
-  }));
-}
-
-function drawScale(scale) {
-  $('scale').replaceChildren(...scale.map(({ color, label }) => {
-    const line = element('li');
-    const swatch = element('i');
-    swatch.style.background = color;
-    line.append(swatch, label || '\u00a0');
-    return line;
-  }));
-}
-
-async function refresh() {
-  const turn = ++latest;
-  const query = filters();
-  const field = $('shade').value;
-  document.body.classList.add('loading');
-  try {
-    const [summary, councils] = await Promise.all([read('summary', query), read('councils_geojson', query)]);
-    if (turn !== latest) return;
-    for (const node of document.querySelectorAll('[data-total]')) {
-      node.textContent = number.format(summary.totals[node.dataset.total]);
-    }
-    drawMonths(summary.by_month);
-    drawStatuses(summary.by_status);
-    drawActivities(summary.work_logs);
-    drawGap(summary.by_council);
-    const scale = scaleFor(field, summary.by_council);
-    drawScale(scale);
-    $('problem').hidden = true;
-    await map.show({
-      key: `${field}?${query}`, councils, field, scale,
-      from: query.get('p_from'), to: query.get('p_to'),
-      species: $('species').value, speciesName: $('species').selectedOptions[0].textContent,
-      council: $('council').value, activity: $('activity').value, isCurrent: () => turn === latest,
-    });
-  } catch (error) {
-    if (turn !== latest) return;
-    console.error(error);
-    $('problem').textContent = 'Tengu could not load this view. Check that all services are running, then reload the page.';
-    $('problem').hidden = false;
-  } finally {
-    if (turn === latest) document.body.classList.remove('loading');
-  }
+function fail(error) {
+  console.error(error);
+  $('problem').textContent = 'Tengu could not load this view. Check that all services are running, then reload the page.';
+  $('problem').hidden = false;
 }
 
 async function start() {
-  try {
-    const summary = await read('summary', '');
-    const add = (id, rows, value, label) => $(id).append(...rows
-      .map((row) => new Option(row[label], row[value]))
-      .sort((a, b) => a.text.localeCompare(b.text)));
-    add('species', summary.by_species, 'species_code', 'common_name');
-    add('council', summary.by_council, 'lga_code', 'lga_name');
-  } catch (error) {
-    console.error(error);
-  }
-  $('activity').append(...Object.entries(ACTIVITY).map(([value, label]) => new Option(label, value)));
-  for (const id of ['period', 'species', 'council', 'activity', 'shade']) $(id).addEventListener('change', refresh);
-  for (const layer of ['sightings', 'orders', 'logs', 'councils']) {
+  for (const layer of ['logs', 'orders', 'sightings', 'councils']) {
     $(`show-${layer}`).addEventListener('change', (event) => map.toggle(layer, event.target.checked));
   }
+  for (const [id, field] of Object.entries(SELECTS)) {
+    $(id).addEventListener('change', (event) => { picked[field] = ''; pick(field, event.target.value); });
+  }
   $('filters').addEventListener('submit', (event) => event.preventDefault());
-  await refresh();
+  $('clear').addEventListener('click', () => { for (const field of Object.keys(picked)) picked[field] = ''; refresh(); });
+
+  const response = await fetch('/api/rpc/work_logs_geojson');
+  if (!response.ok) throw new Error(`work_logs_geojson: ${response.status}`);
+  logs = (await response.json()).features.map(({ properties, geometry }) => ({ ...properties, point: geometry.coordinates }));
+  siteNames = new Map(logs.map((log) => [log.site_id, log.site_name]));
+  works = new Map(logs.map((log) => [log.activity, log.activity_name]));
+  const seen = logs.map((log) => log.month).sort();
+  for (let key = seen[0]; key && key <= seen.at(-1);) {
+    months.push(key);
+    const [year, month] = key.split('-').map(Number);
+    key = month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`;
+  }
+  $('client').append(...[...new Set(logs.map((log) => log.client))].sort().map((name) => new Option(name)));
+  $('activity').append(...[...works].sort((a, b) => a[1].localeCompare(b[1])).map(([key, name]) => new Option(name, key)));
+  refresh();
 }
 
-start();
+start().catch(fail);

@@ -1,0 +1,11 @@
+<!doctype html>
+<title>Mock map</title>
+<p>Mock map. It accepts every message GeoLibre would, and draws nothing.</p>
+<script>
+  const reply = (message) => parent.postMessage({ source: 'geolibre', ...message }, location.origin);
+  addEventListener('message', ({ data }) => reply({
+    type: 'ack',
+    payload: { requestId: data.requestId, ok: true, result: data.type === 'listLayers' ? [{ id: 'sightings' }] : null },
+  }));
+  reply({ type: 'ready' });
+</script>

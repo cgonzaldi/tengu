@@ -1,11 +1,12 @@
 // Local mock HTTP server for Tengu on 127.0.0.1:8512.
-// Implements the API shapes, filters, gap calculation, token checks, and mock page from docs/contract.md.
+// Implements the API shapes, filters, gap calculation, and token checks from docs/contract.md.
+// It serves the real page from web/, with a stand-in for the GeoLibre map.
 
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { councils, species, sites, workOrders, workLogs, sightings, STATUSES, OPEN_STATUSES } from './data.mjs';
 import { verifyAuthHeader } from './tokens.mjs';
-import { renderMockPage } from './page.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.MOCK_PORT ?? 8512);
@@ -108,6 +109,7 @@ const orderRecords = workOrders.map((o) => {
 const orderById = new Map(orderRecords.map((rec) => [rec.raw.order_id, rec]));
 const logRecords = workLogs.map((log) => {
   const order = orderById.get(log.order_id);
+  const site = siteById.get(order.raw.site_id);
   const { site_name, asset_type, lga_code, lga_name, species: names, operator } = order.feature.properties;
   return {
     raw: log,
@@ -118,7 +120,7 @@ const logRecords = workLogs.map((log) => {
       properties: {
         ...log,
         activity_name: (log.activity[0].toUpperCase() + log.activity.slice(1)).replaceAll('_', ' '),
-        site_name, asset_type, lga_code, lga_name, month: log.worked_on.slice(0, 7), species: names, operator,
+        site_id: site.site_id, client: site.client, site_name, asset_type, lga_code, lga_name, month: log.worked_on.slice(0, 7), species: names, operator,
       },
     },
   };
@@ -401,6 +403,15 @@ function handleSummary(filters) {
   };
 }
 
+const file = (path, type) => ({ body: readFileSync(new URL(path, import.meta.url)), type: `${type}; charset=utf-8` });
+const PAGES = {
+  '/': file('../../../web/index.html', 'text/html'),
+  '/tengu/app.js': file('../../../web/app.js', 'text/javascript'),
+  '/tengu/map.js': file('../../../web/map.js', 'text/javascript'),
+  '/tengu/style.css': file('../../../web/style.css', 'text/css'),
+  '/index.html': file('./map.html', 'text/html'),
+};
+
 const RPC_HANDLERS = {
   councils_geojson: handleCouncilsGeojson,
   sightings_geojson: handleSightingsGeojson,
@@ -423,16 +434,15 @@ export function createMockServer() {
     const pathname = url.pathname;
     const method = req.method ?? 'GET';
 
-    if (pathname === '/' || pathname === '/index.html') {
+    if (PAGES[pathname]) {
       if (method !== 'GET' && method !== 'HEAD') {
         return sendJson(res, 405, { message: 'Method not allowed' });
       }
-      const html = renderMockPage();
       res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Type': PAGES[pathname].type,
         'Cache-Control': 'no-store',
       });
-      res.end(method === 'HEAD' ? undefined : html);
+      res.end(method === 'HEAD' ? undefined : PAGES[pathname].body);
       return;
     }
 

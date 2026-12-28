@@ -6,6 +6,9 @@ ALTER TABLE geo.work_order_task ADD CONSTRAINT work_order_task_task_type_check C
     'spray','cut_and_paint','hand_removal','slashing','planting','litter_removal','watering'
 ));
 
+-- Who the site belongs to. Filled when the sample is loaded.
+ALTER TABLE geo.site ADD COLUMN client text NOT NULL DEFAULT 'Not recorded';
+
 CREATE TABLE geo.work_log (
     log_id text PRIMARY KEY,
     order_id text NOT NULL REFERENCES geo.work_order,
@@ -40,7 +43,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
     SELECT jsonb_build_object('type','FeatureCollection','features',coalesce(
         jsonb_agg(geo.feature(g.geom,(to_jsonb(g) - 'geom') || jsonb_build_object(
             'activity_name',upper(left(g.activity,1)) || replace(substr(g.activity,2),'_',' '),
-            'site_name',s.site_name,'asset_type',s.asset_type,'lga_code',s.lga_code,'lga_name',l.lga_name,
+            'site_id',s.site_id,'client',s.client,'site_name',s.site_name,'asset_type',s.asset_type,'lga_code',s.lga_code,'lga_name',l.lga_name,
             'month',to_char(g.worked_on,'YYYY-MM'),'species',sp.names,'operator',w.operator
         )) ORDER BY g.log_id),'[]'::jsonb))
     FROM geo.filtered_logs(p_from,p_to,p_species,p_council) g

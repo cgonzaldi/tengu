@@ -38,9 +38,9 @@ def load(connection, public=PUBLIC, generated=None):
         cur.executemany("""
             INSERT INTO geo.site
             SELECT p.site_id,p.site_name,p.asset_type,
-                   (SELECT lga_code FROM geo.lga l WHERE ST_Contains(l.geom,p.geom)),p.geom
+                   (SELECT lga_code FROM geo.lga l WHERE ST_Contains(l.geom,p.geom)),p.geom,p.client
             FROM (SELECT %s AS site_id,%s AS site_name,%s AS asset_type,
-                         ST_SetSRID(ST_MakePoint(%s,%s),4326) AS geom) p
+                         ST_SetSRID(ST_MakePoint(%s,%s),4326) AS geom,%s AS client) p
         """, sample["site"])
         cur.executemany("INSERT INTO geo.work_order VALUES (%s,%s,%s,%s,%s,%s,%s)", sample["work_order"])
         cur.executemany("INSERT INTO geo.work_order_species VALUES (%s,%s)", sample["work_order_species"])

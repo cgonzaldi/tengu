@@ -42,7 +42,7 @@ SQL files in `db/` are numbered and run in order when the database is first crea
 | `geo.lga` | `lga_code` text key, `lga_name`, `geom` MultiPolygon |
 | `geo.species` | `species_code` text key, `common_name`, `botanical_name` unique, `weed_status` null, `source` |
 | `geo.sighting` | `sighting_id` text key, `species_code`, `lga_code`, `observed_on` date, `provider`, `licence`, `source_url`, `geom` Point |
-| `geo.site` | `site_id` text key, `site_name`, `asset_type`, `lga_code`, `geom` Point |
+| `geo.site` | `site_id` text key, `site_name`, `asset_type`, `lga_code`, `geom` Point, `client` |
 | `geo.work_order` | `order_id` text key, `site_id`, `operator`, `order_type`, `scheduled_on` date, `status`, `description` |
 | `geo.work_order_species` | `order_id`, `species_code`, both as key |
 | `geo.work_order_task` | `order_id`, `task_no`, `task_type`, `active_ingredient` null. Key is `order_id`, `task_no` |
@@ -56,6 +56,7 @@ Allowed values:
 - `task_type`: `spray`, `cut_and_paint`, `hand_removal`, `slashing`, `planting`, `litter_removal`, `watering`
 - `activity`: `chemical_spray`, `brushcutting`, `hand_weeding`, `cut_and_paint`, `planting`, `litter_removal`, `watering`
 - `order_type`: `planned_maintenance`, `reactive`
+- `client`: `Cristobal-Eco-Lab` in the sample. The column takes any name
 - `operator`: always `Cristobal-Eco-Lab`, an invented company
 - `licence`: `CC-BY` or `CC0`
 
@@ -105,7 +106,7 @@ with `, `, common names and task types), `description`, `operator`.
 
 **`work_logs_geojson`**: FeatureCollection of points at the work area, near the site. One log is one activity on one day.
 Properties: `log_id`, `order_id`, `worked_on`, `month` (`YYYY-MM`), `activity`, `activity_name` (for display), `people`,
-`hours` (all people together), `note`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `species`, `operator`.
+`hours` (all people together), `note`, `site_id`, `client`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `species`, `operator`.
 
 **`summary`**:
 
@@ -159,16 +160,16 @@ It matches on `botanical_name`, updates `common_name` and `weed_status` of speci
 
 ## Web page
 
-The Tengu map shows these exact labels:
+The page is about work logs. It shows these exact labels:
 
-- Layers: `Council areas`, `Weed sightings`, `Work orders`, `Work logs`
-- Dashboard tiles: `Orders`, `Open orders`, `Sites`, `Sightings`
-- Charts: `Orders by month`, `Orders by status`, `Hours by activity`
-- Selectors: `Species`, `Council`
+- Filters: `Client`, `Site`, `Works`, and `Clear filters`
+- Charts: `Hours by site`, `Hours by works`, `Hours by month`. Selecting a bar filters by it
+- Tiles: `Work logs`, `Hours`, `Sites`, `Last work`
+- Layers: `Work logs` and `Council areas`, shown at the start, then `Work orders` and `Weed sightings`, hidden at the start
 - Always visible: `Sample data`
 
-`Gap` is always described as illustrative. Sightings are a sample of at most 600 records per species, so counts do not compare
-how common two species are. The page and the README say so.
+`gap` is returned by the API and is not on the page. Anything that shows it must describe it as illustrative. Sightings are a
+sample of at most 600 records per species, so counts do not compare how common two species are.
 
 `active_ingredient` stays in the database and is not returned by the API. Anything that shows it later must carry the words
 "Example only, not application advice".

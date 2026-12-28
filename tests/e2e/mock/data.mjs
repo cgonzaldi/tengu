@@ -434,7 +434,9 @@ const dataset = isLarge
     };
 
 export const species = [...dataset.species].sort((a, b) => a.species_code.localeCompare(b.species_code));
-export const sites = dataset.sites;
+// The sample has one client. The mock adds a second, so the client filter has something to leave out.
+const CLIENTS = [OPERATOR, 'Second test client'];
+export const sites = dataset.sites.map((site, index) => ({ ...site, client: CLIENTS[index % 2] }));
 export const workOrders = [...dataset.workOrders].sort((a, b) => a.order_id.localeCompare(b.order_id));
 
 // Two logs for each finished order: one on the day, one a day later. Activities follow in turn.
