@@ -1,0 +1,28 @@
+name: tengu-data-test
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    ports: ["127.0.0.1:5446:5432"]
+    environment:
+      POSTGRES_DB: tengu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD:?}
+    volumes:
+      - ../../db:/docker-entrypoint-initdb.d/tengu:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/99-tengu.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d tengu"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  api:
+    image: postgrest/postgrest:v13.0.7
+    ports: ["127.0.0.1:8513:3000"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGRST_DB_URI: postgresql://authenticator:${AUTHENTICATOR_PASSWORD:?}@db:5432/tengu
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_PRE_REQUEST: auth.check_token
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:?}
