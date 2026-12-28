@@ -112,17 +112,26 @@ export function buildQueryString(filters: ApiFilters = {}): string {
   return qs ? `?${qs}` : '';
 }
 
-export async function fetchGatewayJson<T>(
+export async function fetchGatewayText(
   request: APIRequestContext,
   fnName: string,
   filters: ApiFilters = {},
-): Promise<T> {
+): Promise<string> {
   const url = `${getBaseUrl()}/api/rpc/${fnName}${buildQueryString(filters)}`;
   const res = await request.get(url);
   if (!res.ok()) {
     throw new Error(`GET ${url} failed with HTTP ${res.status()}`);
   }
-  return (await res.json()) as T;
+  return await res.text();
+}
+
+export async function fetchGatewayJson<T>(
+  request: APIRequestContext,
+  fnName: string,
+  filters: ApiFilters = {},
+): Promise<T> {
+  const text = await fetchGatewayText(request, fnName, filters);
+  return JSON.parse(text) as T;
 }
 
 export function resolveTokens(): {
@@ -138,6 +147,9 @@ export function resolveTokens(): {
     partner: process.env.TENGU_PARTNER_TOKEN,
     expired: process.env.TENGU_EXPIRED_TOKEN,
     cancelled: process.env.TENGU_CANCELLED_TOKEN,
+    unknownJti: process.env.TENGU_UNKNOWN_TOKEN,
+    wrongSignature: process.env.TENGU_WRONG_SIGNATURE_TOKEN,
+    wrongRole: process.env.TENGU_WRONG_ROLE_TOKEN,
   };
 
   if (isTargetingMock()) {
@@ -146,9 +158,9 @@ export function resolveTokens(): {
       partner: fromEnv.partner ?? mock.partner,
       expired: fromEnv.expired ?? mock.expired,
       cancelled: fromEnv.cancelled ?? mock.cancelled,
-      unknownJti: mock.unknownJti,
-      wrongSignature: mock.wrongSignature,
-      wrongRole: mock.wrongRole,
+      unknownJti: fromEnv.unknownJti ?? mock.unknownJti,
+      wrongSignature: fromEnv.wrongSignature ?? mock.wrongSignature,
+      wrongRole: fromEnv.wrongRole ?? mock.wrongRole,
       fromMock: true,
     };
   }
@@ -166,10 +178,12 @@ export function maxDecimalPlacesInCoords(coords: unknown): number {
     return dot === -1 ? 0 : text.length - dot - 1;
   }
   if (Array.isArray(coords)) {
-    return coords.reduce<number>(
-      (max, item) => Math.max(max, maxDecimalPlacesInCoords(item)),
-      0,
-    );
+    let max = 0;
+    for (let i = 0; i < coords.length; i += 1) {
+      const d = maxDecimalPlacesInCoords(coords[i]);
+      if (d > max) max = d;
+    }
+    return max;
   }
   return 0;
 }

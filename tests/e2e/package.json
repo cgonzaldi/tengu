@@ -6,8 +6,10 @@
   "type": "module",
   "scripts": {
     "mock": "node mock/server.mjs",
+    "mock:large": "MOCK_LARGE=1 node mock/server.mjs",
     "test": "playwright test",
     "test:api": "playwright test --project=api",
+    "test:api:large": "MOCK_LARGE=1 playwright test --project=api",
     "test:journeys": "playwright test --project=journeys",
     "test:record": "RECORD=1 playwright test --project=journeys",
     "typecheck": "tsc --noEmit"
