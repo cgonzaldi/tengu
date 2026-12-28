@@ -1,0 +1,11 @@
+[project]
+name = "tengu-data"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = ["psycopg[binary]>=3.2", "PyJWT>=2.10", "httpx>=0.28"]
+
+[project.optional-dependencies]
+boundaries = ["geopandas>=1.0", "shapely>=2.1"]
+
+[tool.setuptools]
+packages = ["pipeline", "integrations.weedlinks"]

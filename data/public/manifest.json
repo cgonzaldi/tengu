@@ -1,0 +1,18 @@
+{
+  "councils.geojson": {
+    "source": "https://www.abs.gov.au/statistics/standards/australian-statistical-geography-standard-asgs/edition-3-july-2021-june-2026/access-and-downloads/digital-boundary-files",
+    "licence": "CC-BY 4.0",
+    "credit": "Australian Bureau of Statistics, ASGS Edition 3, 2025 Local Government Areas (simplified)",
+    "date_fetched": "2026-12-28",
+    "row_count": 31,
+    "sha256": "a3d80779e62ab00e5a7804872a073ef957e85862fc7224e8d99b3a29dd3e78a8"
+  },
+  "sightings.json": {
+    "source": "https://biocache-ws.ala.org.au/ws/occurrences/search",
+    "licence": "CC-BY or CC0 (per record)",
+    "credit": "Atlas of Living Australia and contributing datasets (see provider and source_url per record)",
+    "date_fetched": "2026-12-28",
+    "row_count": 4818,
+    "sha256": "43b3b28eb073becfd4b2b000c422dcc737f31996d9439ffab7a2244fe8f88a91"
+  }
+}
