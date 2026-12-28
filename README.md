@@ -22,7 +22,7 @@ Screenshots and demo recordings: `[pending]`.
 
 ## How the parts fit together
 
-All services bind to `127.0.0.1`. External platforms call the API on port `8503` with a partner token. The web gateway on port `8502` serves the GeoLibre map at `/` and forwards `/api/` requests to PostgREST, adding the viewer token on the server side so no token reaches the browser.
+All services bind to `127.0.0.1`. External platforms call the API on port `8503` with a partner token. The web gateway on port `8502` serves the Tengu page at `/`, with GeoLibre as its map, and forwards `/api/` requests to PostgREST, adding the viewer token on the server side so no token reaches the browser.
 
 ```mermaid
 flowchart LR
@@ -40,9 +40,15 @@ Database schemas:
 
 ## Quick start
 
-Prerequisites: Docker with Compose (`compose.yml` and the database/map stack are assembled separately; `[pending]` until integrated on `main`).
+Prerequisite: Docker with Compose.
 
-1. Copy `.env.example` to `.env` and fill in `POSTGRES_PASSWORD`, `AUTHENTICATOR_PASSWORD`, `PGRST_JWT_SECRET` (at least 32 characters), `TENGU_VIEWER_TOKEN`, and `DATABASE_URL`. Optionally set `WEEDLINKS_API_URL` and `WEEDLINKS_API_TOKEN` to enable the Weedlinks species connector.
+1. Create `.env` with random local passwords:
+
+   ```sh
+   sh tools/init_env.sh
+   ```
+
+   To read species names from Weedlinks, also set `WEEDLINKS_API_URL` and `WEEDLINKS_API_TOKEN` in that file.
 2. Start the services:
 
    ```sh
@@ -60,12 +66,12 @@ Tengu is independent. Another platform connects over HTTP using a signed HS256 J
 
 ### Issue, list and cancel tokens
 
-Use `tools/issue_token.py` (`[pending]` on this branch until integrated):
+Use `tools/issue_token.py`, which runs in the `seed` image:
 
 ```sh
-python tools/issue_token.py issue --partner weedlinks --role tengu_partner --days 90
-python tools/issue_token.py list
-python tools/issue_token.py cancel <jti>
+docker compose run --rm seed python -m tools.issue_token issue --partner weedlinks --role tengu_partner --days 90
+docker compose run --rm seed python -m tools.issue_token list
+docker compose run --rm seed python -m tools.issue_token cancel <jti>
 ```
 
 `issue` prints the token once. The token itself is not stored; only its identifier (`jti`), partner name, role, issue time, expiry time, and cancellation time are stored in `auth.partner_token`.
@@ -110,7 +116,7 @@ When both `WEEDLINKS_API_URL` and `WEEDLINKS_API_TOKEN` are set, Tengu can read 
 
 ## Data sources
 
-Public boundary and sighting records come from the Australian Bureau of Statistics (ABS) and the Atlas of Living Australia (ALA). See [docs/SOURCES.md](docs/SOURCES.md) for source links and licence terms. Exact download dates and record counts are recorded in `data/public/manifest.json` (`[pending]` on this branch until the data pipeline branch is integrated).
+Public boundary and sighting records come from the Australian Bureau of Statistics (ABS) and the Atlas of Living Australia (ALA). See [docs/SOURCES.md](docs/SOURCES.md) for source links and licence terms. Exact download dates and record counts are recorded in `data/public/manifest.json`.
 
 ## Running the tests
 
