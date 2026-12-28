@@ -57,10 +57,11 @@ class DatabaseTests(unittest.TestCase):
         unknown = jwt.encode(dict(claims, jti="00000000-0000-0000-0000-000000000000"), self.secret)
         expired = jwt.encode(dict(claims, exp=1), self.secret)
         wrong = jwt.encode(claims, self.secret[::-1])
+        wrong_algorithm = jwt.encode(claims, self.secret, algorithm="HS512")
         cancelled = issue(self.db, self.secret, "Cancelled test", "tengu_partner", 1)
         jti = jwt.decode(cancelled, self.secret, algorithms=["HS256"])["jti"]
         self.db.execute("UPDATE auth.partner_token SET cancelled_at = now() WHERE jti = %s", (jti,))
-        for token, status in ((None, 401), (expired, 401), (wrong, 401), (unknown, 403), (cancelled, 403)):
+        for token, status in ((None, 401), (expired, 401), (wrong, 401), (wrong_algorithm, 401), (unknown, 403), (cancelled, 403)):
             self.assertEqual(self.request("/rpc/summary", token).status_code, status)
         for role, token in self.tokens.items():
             self.assertEqual(self.request("/rpc/summary", token).status_code, 200)
@@ -94,6 +95,17 @@ class DatabaseTests(unittest.TestCase):
             summary = self.request("/rpc/summary", token, params=params).json()
             self.assertEqual(set(summary), {"sample_data", "totals", "by_month", "by_status",
                                             "by_species", "by_council"})
+            self.assertIs(summary["sample_data"], True)
+            self.assertEqual({row["status"] for row in summary["by_status"]},
+                             {"planned", "in_progress", "completed", "cancelled"})
+            for group, keys in {
+                "by_month": "month orders sightings",
+                "by_status": "status orders",
+                "by_species": "species_code common_name botanical_name orders sightings",
+                "by_council": "lga_code lga_name orders open_orders sites sightings gap",
+            }.items():
+                for row in summary[group]:
+                    self.assertEqual(set(row), set(keys.split()))
             counts = self.db.execute("""
                 WITH f AS (SELECT %(p_from)s::date AS lo, %(p_to)s::date AS hi,
                                   %(p_species)s::text AS sp, %(p_council)s::text AS council)

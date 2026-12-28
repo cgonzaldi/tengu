@@ -4,6 +4,8 @@ import unittest
 from collections import Counter
 from pathlib import Path
 
+import httpx
+
 from pipeline.generate import generate
 from integrations.weedlinks import sync
 
@@ -34,3 +36,79 @@ class LocalTests(unittest.TestCase):
         self.assertTrue(rows)
         self.assertTrue(all(row["licence"] in {"CC-BY", "CC0"} for row in rows))
         self.assertLessEqual(max(Counter(row["species_code"] for row in rows).values()), 600)
+
+    def test_weedlinks_fake_server(self):
+        from contextlib import contextmanager
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+
+        state = {"Lycium ferocissimum": ("African boxthorn", None, "tengu")}
+        payload = {"items": [
+            {"botanical_name": "Lycium ferocissimum", "common_name": "Boxthorn",
+             "weed_status": "Regionally controlled", "extra": "ignored"},
+            {"botanical_name": "Unknown", "common_name": {"ignored": True}},
+        ]}
+
+        class Handler(BaseHTTPRequestHandler):
+            status = 200
+
+            def do_GET(self):
+                status = self.status if self.path == "/partner/species" and self.headers.get(
+                    "Authorization"
+                ) == "Bearer fixture" else 401
+                self.send_response(status)
+                self.end_headers()
+                self.wfile.write(json.dumps(payload).encode())
+
+            def log_message(self, *args):
+                pass
+
+        class Connection:
+            fail = False
+
+            @contextmanager
+            def transaction(self):
+                original = state.copy()
+                try:
+                    yield
+                except Exception:
+                    state.clear()
+                    state.update(original)
+                    raise
+
+            @contextmanager
+            def cursor(self):
+                yield self
+
+            def execute(self, sql):
+                return [(botanical,) for botanical in state]
+
+            def executemany(self, sql, rows):
+                for common, status, botanical in rows:
+                    if botanical in state:
+                        state[botanical] = (common, status, "weedlinks")
+                        if self.fail:
+                            raise RuntimeError("Simulated database error")
+
+        with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            worker = Thread(target=server.serve_forever)
+            worker.start()
+            try:
+                url = f"http://127.0.0.1:{server.server_port}"
+                connection = Connection()
+                sync(connection, url, "fixture")
+                expected = {"Lycium ferocissimum": ("Boxthorn", "Regionally controlled", "weedlinks")}
+                self.assertEqual(state, expected)
+                payload["items"][0]["common_name"] = "Changed"
+                Handler.status = 500
+                with self.assertRaises(httpx.HTTPStatusError):
+                    sync(connection, url, "fixture")
+                self.assertEqual(state, expected)
+                Handler.status = 200
+                connection.fail = True
+                with self.assertRaises(RuntimeError):
+                    sync(connection, url, "fixture")
+                self.assertEqual(state, expected)
+            finally:
+                server.shutdown()
+                worker.join()
