@@ -78,7 +78,8 @@ Every function takes the same optional filters:
 | `p_species` | One `species_code`. An order matches when it targets that species |
 | `p_council` | One `lga_code` |
 
-An unknown species or council gives empty results and zero totals, not an error. An invalid date gives 400.
+An unknown species or council gives empty lists (councils included) and zero totals, not an error. An invalid date gives
+400. When `p_from` is after `p_to`, nothing matches, and the result is empty in the same way as any period without data.
 Coordinates have at most 5 decimal places. Lists have a stable order, so equal calls give equal output.
 
 **`councils_geojson`**: FeatureCollection of polygons. Properties: `lga_code`, `lga_name`, `sightings`, `orders`,
@@ -110,7 +111,8 @@ with `, `, common names and task types), `description`, `operator`.
 ```
 
 - An order counts once in `totals`, and once for each species it targets in `by_species`.
-- `by_month` lists only months with data. `by_status` always lists all four statuses.
+- `by_month` and `by_species` list only rows with data. `by_status` always lists all four statuses.
+- With `p_species`, `by_species` lists only that species, even when a matching order also targets others.
 
 ## Tokens
 
@@ -153,7 +155,11 @@ The Tengu map shows these exact labels:
 - Selectors: `Species`, `Council`
 - Always visible: `Sample data`
 
-`Gap` is always described as illustrative. Active ingredients always carry the words "Example only, not application advice".
+`Gap` is always described as illustrative. Sightings are a sample of at most 600 records per species, so counts do not compare
+how common two species are. The page and the README say so.
+
+`active_ingredient` stays in the database and is not returned by the API. Anything that shows it later must carry the words
+"Example only, not application advice".
 
 ## Rules for everything in this repository
 
