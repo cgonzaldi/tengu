@@ -11,6 +11,7 @@ const HOST = '127.0.0.1';
 const PORT = Number(process.env.MOCK_PORT ?? 8512);
 
 const councilByCode = new Map(councils.map((c) => [c.lga_code, c]));
+const sortedCouncils = [...councils].sort((a, b) => a.lga_code.localeCompare(b.lga_code));
 const speciesByCode = new Map(species.map((s) => [s.species_code, s]));
 const siteById = new Map(sites.map((s) => [s.site_id, s]));
 
@@ -36,6 +37,74 @@ function round1(n) {
   return Object.is(r, -0) ? 0 : r;
 }
 
+// Precompute normalised records once so MOCK_LARGE=1 responds quickly.
+const sightingRecords = sightings.map((s) => {
+  const sp = speciesByCode.get(s.species_code);
+  const council = councilByCode.get(s.lga_code);
+  return {
+    raw: s,
+    feature: {
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [round5(s.lon), round5(s.lat)],
+      },
+      properties: {
+        sighting_id: s.sighting_id,
+        species_code: s.species_code,
+        common_name: sp.common_name,
+        observed_on: s.observed_on,
+        lga_code: s.lga_code,
+        lga_name: council.lga_name,
+        provider: s.provider,
+        licence: s.licence,
+        source_url: s.source_url,
+      },
+    },
+  };
+});
+
+const orderRecords = workOrders.map((o) => {
+  const site = siteById.get(o.site_id);
+  const council = councilByCode.get(site.lga_code);
+  const speciesSet = new Set(o.species_codes);
+  const speciesNames = o.species_codes.map((code) => speciesByCode.get(code).common_name).join(', ');
+  const taskNames = [...o.tasks]
+    .sort((a, b) => a.task_no - b.task_no)
+    .map((t) => t.task_type)
+    .join(', ');
+  const month = o.scheduled_on.slice(0, 7);
+  return {
+    raw: o,
+    lga_code: site.lga_code,
+    month,
+    speciesSet,
+    isOpen: OPEN_STATUSES.has(o.status),
+    feature: {
+      type: 'Feature',
+      geometry: {
+        type: 'Point',
+        coordinates: [round5(site.lon), round5(site.lat)],
+      },
+      properties: {
+        order_id: o.order_id,
+        site_name: site.site_name,
+        asset_type: site.asset_type,
+        lga_code: site.lga_code,
+        lga_name: council.lga_name,
+        scheduled_on: o.scheduled_on,
+        month,
+        order_type: o.order_type,
+        status: o.status,
+        species: speciesNames,
+        tasks: taskNames,
+        description: o.description,
+        operator: o.operator,
+      },
+    },
+  };
+});
+
 function parseFilters(searchParams) {
   const pFrom = searchParams.get('p_from') || null;
   const pTo = searchParams.get('p_to') || null;
@@ -49,63 +118,104 @@ function parseFilters(searchParams) {
     return { error: 'Invalid p_to date; expected YYYY-MM-DD' };
   }
 
-  return { pFrom, pTo, pSpecies, pCouncil };
+  const unknownSpecies = pSpecies !== null && !speciesByCode.has(pSpecies);
+  const unknownCouncil = pCouncil !== null && !councilByCode.has(pCouncil);
+  const reversedDates = pFrom !== null && pTo !== null && pFrom > pTo;
+
+  return { pFrom, pTo, pSpecies, pCouncil, unknownSpecies, unknownCouncil, reversedDates };
 }
 
-function filterSightings({ pFrom, pTo, pSpecies, pCouncil }, applyCouncil = true) {
-  return sightings
-    .filter((s) => {
-      if (pFrom && s.observed_on < pFrom) return false;
-      if (pTo && s.observed_on > pTo) return false;
-      if (pSpecies && s.species_code !== pSpecies) return false;
-      if (applyCouncil && pCouncil && s.lga_code !== pCouncil) return false;
-      return true;
-    })
-    .sort((a, b) => a.sighting_id.localeCompare(b.sighting_id));
+function filterSightings(filters, applyCouncil = true) {
+  if (filters.unknownSpecies || filters.reversedDates) return [];
+  if (applyCouncil && filters.unknownCouncil) return [];
+
+  const result = [];
+  for (let i = 0; i < sightingRecords.length; i += 1) {
+    const rec = sightingRecords[i];
+    const s = rec.raw;
+    if (filters.pFrom && s.observed_on < filters.pFrom) continue;
+    if (filters.pTo && s.observed_on > filters.pTo) continue;
+    if (filters.pSpecies && s.species_code !== filters.pSpecies) continue;
+    if (applyCouncil && filters.pCouncil && s.lga_code !== filters.pCouncil) continue;
+    result.push(rec);
+  }
+  return result;
 }
 
-function filterOrders({ pFrom, pTo, pSpecies, pCouncil }, applyCouncil = true) {
-  return workOrders
-    .filter((o) => {
-      const site = siteById.get(o.site_id);
-      if (pFrom && o.scheduled_on < pFrom) return false;
-      if (pTo && o.scheduled_on > pTo) return false;
-      if (pSpecies && !o.species_codes.includes(pSpecies)) return false;
-      if (applyCouncil && pCouncil && site.lga_code !== pCouncil) return false;
-      return true;
-    })
-    .sort((a, b) => a.order_id.localeCompare(b.order_id));
+function filterOrders(filters, applyCouncil = true) {
+  if (filters.unknownSpecies || filters.reversedDates) return [];
+  if (applyCouncil && filters.unknownCouncil) return [];
+
+  const result = [];
+  for (let i = 0; i < orderRecords.length; i += 1) {
+    const rec = orderRecords[i];
+    const o = rec.raw;
+    if (filters.pFrom && o.scheduled_on < filters.pFrom) continue;
+    if (filters.pTo && o.scheduled_on > filters.pTo) continue;
+    if (filters.pSpecies && !rec.speciesSet.has(filters.pSpecies)) continue;
+    if (applyCouncil && filters.pCouncil && rec.lga_code !== filters.pCouncil) continue;
+    result.push(rec);
+  }
+  return result;
 }
 
 function buildCouncilRows(filters) {
+  // Per docs/contract.md: an unknown species or council gives empty lists (councils included).
+  if (filters.unknownSpecies || filters.unknownCouncil) {
+    return [];
+  }
+
   // Shares always cover every council (period + species filters only).
   const allSightings = filterSightings(filters, false);
   const allOrders = filterOrders(filters, false);
   const totalSightings = allSightings.length;
   const totalOrders = allOrders.length;
 
+  const sightingsByCouncil = new Map();
+  for (let i = 0; i < allSightings.length; i += 1) {
+    const code = allSightings[i].raw.lga_code;
+    sightingsByCouncil.set(code, (sightingsByCouncil.get(code) ?? 0) + 1);
+  }
+
+  const ordersByCouncil = new Map();
+  const openByCouncil = new Map();
+  const sitesByCouncil = new Map();
+  for (let i = 0; i < allOrders.length; i += 1) {
+    const rec = allOrders[i];
+    const code = rec.lga_code;
+    ordersByCouncil.set(code, (ordersByCouncil.get(code) ?? 0) + 1);
+    if (rec.isOpen) {
+      openByCouncil.set(code, (openByCouncil.get(code) ?? 0) + 1);
+    }
+    let set = sitesByCouncil.get(code);
+    if (!set) {
+      set = new Set();
+      sitesByCouncil.set(code, set);
+    }
+    set.add(rec.raw.site_id);
+  }
+
   const targetCouncils = filters.pCouncil
-    ? councils.filter((c) => c.lga_code === filters.pCouncil)
-    : [...councils].sort((a, b) => a.lga_code.localeCompare(b.lga_code));
+    ? [councilByCode.get(filters.pCouncil)]
+    : sortedCouncils;
 
   return targetCouncils.map((c) => {
-    const cSightings = allSightings.filter((s) => s.lga_code === c.lga_code);
-    const cOrders = allOrders.filter((o) => siteById.get(o.site_id).lga_code === c.lga_code);
-    const openOrders = cOrders.filter((o) => OPEN_STATUSES.has(o.status)).length;
-    const distinctSites = new Set(cOrders.map((o) => o.site_id)).size;
-
+    const sCount = sightingsByCouncil.get(c.lga_code) ?? 0;
+    const oCount = ordersByCouncil.get(c.lga_code) ?? 0;
+    const openCount = openByCouncil.get(c.lga_code) ?? 0;
+    const siteCount = sitesByCouncil.get(c.lga_code)?.size ?? 0;
     const gap =
       totalSightings === 0 || totalOrders === 0
         ? null
-        : round1((cSightings.length / totalSightings - cOrders.length / totalOrders) * 100);
+        : round1((sCount / totalSightings - oCount / totalOrders) * 100);
 
     return {
       lga_code: c.lga_code,
       lga_name: c.lga_name,
-      sightings: cSightings.length,
-      orders: cOrders.length,
-      open_orders: openOrders,
-      sites: distinctSites,
+      sightings: sCount,
+      orders: oCount,
+      open_orders: openCount,
+      sites: siteCount,
       gap,
       geom: c.geom,
     };
@@ -136,28 +246,7 @@ function handleSightingsGeojson(filters) {
   const rows = filterSightings(filters, true);
   return {
     type: 'FeatureCollection',
-    features: rows.map((s) => {
-      const sp = speciesByCode.get(s.species_code);
-      const council = councilByCode.get(s.lga_code);
-      return {
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [round5(s.lon), round5(s.lat)],
-        },
-        properties: {
-          sighting_id: s.sighting_id,
-          species_code: s.species_code,
-          common_name: sp.common_name,
-          observed_on: s.observed_on,
-          lga_code: s.lga_code,
-          lga_name: council.lga_name,
-          provider: s.provider,
-          licence: s.licence,
-          source_url: s.source_url,
-        },
-      };
-    }),
+    features: rows.map((rec) => rec.feature),
   };
 }
 
@@ -165,39 +254,7 @@ function handleWorkOrdersGeojson(filters) {
   const rows = filterOrders(filters, true);
   return {
     type: 'FeatureCollection',
-    features: rows.map((o) => {
-      const site = siteById.get(o.site_id);
-      const council = councilByCode.get(site.lga_code);
-      const speciesNames = [...o.species_codes]
-        .map((code) => speciesByCode.get(code).common_name)
-        .join(', ');
-      const taskNames = [...o.tasks]
-        .sort((a, b) => a.task_no - b.task_no)
-        .map((t) => t.task_type)
-        .join(', ');
-      return {
-        type: 'Feature',
-        geometry: {
-          type: 'Point',
-          coordinates: [round5(site.lon), round5(site.lat)],
-        },
-        properties: {
-          order_id: o.order_id,
-          site_name: site.site_name,
-          asset_type: site.asset_type,
-          lga_code: site.lga_code,
-          lga_name: council.lga_name,
-          scheduled_on: o.scheduled_on,
-          month: o.scheduled_on.slice(0, 7),
-          order_type: o.order_type,
-          status: o.status,
-          species: speciesNames,
-          tasks: taskNames,
-          description: o.description,
-          operator: o.operator,
-        },
-      };
-    }),
+    features: rows.map((rec) => rec.feature),
   };
 }
 
@@ -206,45 +263,70 @@ function handleSummary(filters) {
   const matchedOrders = filterOrders(filters, true);
 
   const months = new Map();
-  for (const o of matchedOrders) {
-    const m = o.scheduled_on.slice(0, 7);
-    const cur = months.get(m) ?? { month: m, orders: 0, sightings: 0 };
-    cur.orders += 1;
-    months.set(m, cur);
+  const statusCounts = new Map(STATUSES.map((st) => [st, 0]));
+  const speciesOrders = new Map();
+  const speciesSightings = new Map();
+  const siteIds = new Set();
+  let openOrders = 0;
+
+  for (let i = 0; i < matchedOrders.length; i += 1) {
+    const rec = matchedOrders[i];
+    const m = rec.month;
+    let bucket = months.get(m);
+    if (!bucket) {
+      bucket = { month: m, orders: 0, sightings: 0 };
+      months.set(m, bucket);
+    }
+    bucket.orders += 1;
+    statusCounts.set(rec.raw.status, statusCounts.get(rec.raw.status) + 1);
+    siteIds.add(rec.raw.site_id);
+    if (rec.isOpen) openOrders += 1;
+
+    for (const code of rec.raw.species_codes) {
+      speciesOrders.set(code, (speciesOrders.get(code) ?? 0) + 1);
+    }
   }
-  for (const s of matchedSightings) {
+
+  for (let i = 0; i < matchedSightings.length; i += 1) {
+    const s = matchedSightings[i].raw;
     const m = s.observed_on.slice(0, 7);
-    const cur = months.get(m) ?? { month: m, orders: 0, sightings: 0 };
-    cur.sightings += 1;
-    months.set(m, cur);
+    let bucket = months.get(m);
+    if (!bucket) {
+      bucket = { month: m, orders: 0, sightings: 0 };
+      months.set(m, bucket);
+    }
+    bucket.sightings += 1;
+    speciesSightings.set(s.species_code, (speciesSightings.get(s.species_code) ?? 0) + 1);
   }
 
   const byMonth = [...months.values()].sort((a, b) => a.month.localeCompare(b.month));
-
-  const statusCounts = new Map(STATUSES.map((st) => [st, 0]));
-  for (const o of matchedOrders) {
-    statusCounts.set(o.status, (statusCounts.get(o.status) ?? 0) + 1);
-  }
   const byStatus = STATUSES.map((status) => ({
     status,
-    orders: statusCounts.get(status) ?? 0,
+    orders: statusCounts.get(status),
   }));
 
+  // Per docs/contract.md:
+  // - by_species lists only rows with data.
+  // - With p_species, by_species lists only that species, even when a matching order targets others.
   const targetSpecies = filters.pSpecies
-    ? species.filter((sp) => sp.species_code === filters.pSpecies)
-    : [...species].sort((a, b) => a.species_code.localeCompare(b.species_code));
+    ? filters.unknownSpecies
+      ? []
+      : [speciesByCode.get(filters.pSpecies)]
+    : species;
 
-  const bySpecies = targetSpecies.map((sp) => {
-    const spOrders = matchedOrders.filter((o) => o.species_codes.includes(sp.species_code)).length;
-    const spSightings = matchedSightings.filter((s) => s.species_code === sp.species_code).length;
-    return {
+  const bySpecies = [];
+  for (const sp of targetSpecies) {
+    const oCount = speciesOrders.get(sp.species_code) ?? 0;
+    const sCount = speciesSightings.get(sp.species_code) ?? 0;
+    if (oCount === 0 && sCount === 0) continue;
+    bySpecies.push({
       species_code: sp.species_code,
       common_name: sp.common_name,
       botanical_name: sp.botanical_name,
-      orders: spOrders,
-      sightings: spSightings,
-    };
-  });
+      orders: oCount,
+      sightings: sCount,
+    });
+  }
 
   const byCouncil = buildCouncilRows(filters).map((r) => ({
     lga_code: r.lga_code,
@@ -260,8 +342,8 @@ function handleSummary(filters) {
     sample_data: true,
     totals: {
       orders: matchedOrders.length,
-      open_orders: matchedOrders.filter((o) => OPEN_STATUSES.has(o.status)).length,
-      sites: new Set(matchedOrders.map((o) => o.site_id)).size,
+      open_orders: openOrders,
+      sites: siteIds.size,
       sightings: matchedSightings.length,
     },
     by_month: byMonth,
@@ -292,7 +374,6 @@ export function createMockServer() {
     const pathname = url.pathname;
     const method = req.method ?? 'GET';
 
-    // Web page at /
     if (pathname === '/' || pathname === '/index.html') {
       if (method !== 'GET' && method !== 'HEAD') {
         return sendJson(res, 405, { message: 'Method not allowed' });
@@ -306,7 +387,6 @@ export function createMockServer() {
       return;
     }
 
-    // Gateway path (/api/rpc/<fn>) — server side acts as viewer, no client token required.
     if (pathname.startsWith('/api/rpc/')) {
       if (method !== 'GET') {
         return sendJson(res, 405, { message: 'Read-only API' });
@@ -323,7 +403,6 @@ export function createMockServer() {
       return sendJson(res, 200, handler(filters));
     }
 
-    // Direct PostgREST-like path (/rpc/<fn>) — enforces token rules from docs/contract.md.
     if (pathname.startsWith('/rpc/')) {
       const auth = verifyAuthHeader(req.headers.authorization);
       if (!auth.ok) {
@@ -344,7 +423,6 @@ export function createMockServer() {
       return sendJson(res, 200, handler(filters));
     }
 
-    // Any table or unexpected path on the API is refused.
     if (
       pathname.startsWith('/api/') ||
       pathname === '/lga' ||
@@ -376,6 +454,8 @@ export function createMockServer() {
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const server = createMockServer();
   server.listen(PORT, HOST, () => {
-    console.log(`Tengu mock server listening on http://${HOST}:${PORT}`);
+    console.log(
+      `Tengu mock server (${process.env.MOCK_LARGE === '1' ? 'large' : 'small'}) listening on http://${HOST}:${PORT}`,
+    );
   });
 }

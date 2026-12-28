@@ -350,6 +350,7 @@ export function renderMockPage() {
 
   <footer>
     <span>Work orders, sites and tasks are invented sample records.</span>
+    <span>Sightings are a sample of at most 600 records per species; counts do not compare how common two species are.</span>
     <span>Active ingredients: Example only, not application advice.</span>
   </footer>
 
