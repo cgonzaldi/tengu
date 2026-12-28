@@ -2,7 +2,7 @@
 
 Tengu is an open-source map platform on PostGIS by Shinrinyoku Tech (SYT). It brings together public weed sighting records, local council boundaries (LGA polygons), and field work orders behind a read-only API secured with bearer tokens.
 
-> **Sample data notice.** All work orders, sites and tasks in this repository are invented sample records. The operator named in those records, `Cristobal-Eco-Lab`, is not a real company. No real client, water authority, contractor or observer is named. Active ingredients are illustrative only and are marked "Example only, not application advice".
+> **Sample data notice.** All work orders, sites and tasks in this repository are invented sample records. The operator named in those records, `Cristobal-Eco-Lab`, is not a real company. No real client, water authority, contractor or observer is named. `active_ingredient` stays in the database and is not returned by the API; anything that displays it later must carry the words "Example only, not application advice".
 
 ## What Tengu shows
 
@@ -13,6 +13,8 @@ The web interface displays three map layers, four dashboard tiles, two charts, a
 - **Charts:** `Orders by month`, `Orders by status`.
 - **Selectors:** `Species`, `Council`.
 - **Always-visible label:** `Sample data`.
+
+Sightings are a sample of at most 600 records per species, so counts do not compare how common two species are. Both the web page and this README state that limit.
 
 For each council area, Tengu calculates an illustrative **gap**: the council's share of all weed sightings minus its share of all work orders, expressed in percentage points to one decimal place. Shares cover every council for the selected period and species. Gap is `null` when either total is zero. Gap is always described as illustrative because sighting volume reflects reporting effort as well as weed presence.
 
@@ -85,7 +87,7 @@ All four functions accept the same optional query parameters:
 - `p_species`: one `species_code`. An order matches when it targets that species.
 - `p_council`: one `lga_code`.
 
-An unknown species or council returns empty results and zero totals. An invalid date returns HTTP `400`.
+An unknown species or council returns empty lists (councils included) and zero totals. An invalid date returns HTTP `400`. When `p_from` is after `p_to`, nothing matches and the response is empty in the same way as any period without data. In `summary`, `by_month` and `by_species` list only rows with data, while `by_status` always lists all four statuses. With `p_species`, `by_species` lists only that species even when matching orders also target other species.
 
 Example call:
 
@@ -126,6 +128,12 @@ Run only the API and token checks (no video):
 npm run test:api
 ```
 
+Run the API checks against the large mock dataset (5,000 sightings across 10 species, 1,200 orders):
+
+```sh
+npm run test:api:large
+```
+
 Run the four user journeys and record one `1920 x 1080` WebM video per journey, with steady pacing pauses:
 
 ```sh
@@ -144,6 +152,9 @@ API_URL=http://127.0.0.1:8503 \
 TENGU_PARTNER_TOKEN="<valid-partner-token>" \
 TENGU_EXPIRED_TOKEN="<expired-partner-token>" \
 TENGU_CANCELLED_TOKEN="<cancelled-partner-token>" \
+TENGU_UNKNOWN_TOKEN="<unknown-jti-token>" \
+TENGU_WRONG_SIGNATURE_TOKEN="<wrongly-signed-token>" \
+TENGU_WRONG_ROLE_TOKEN="<mismatched-role-token>" \
 npm test
 ```
 
