@@ -123,3 +123,12 @@ class DatabaseTests(unittest.TestCase):
             """, values).fetchone()
             self.assertEqual(summary["totals"], dict(zip(("orders", "open_orders", "sites", "sightings"), counts)))
         self.assertEqual(self.request("/rpc/summary", token, params={"p_from": "invalid"}).status_code, 400)
+
+    def test_summary_species_filter_excludes_other_order_targets(self):
+        response = self.request("/rpc/summary", self.tokens["tengu_viewer"],
+                                params={"p_species": "willow"})
+        response.raise_for_status()
+        summary = response.json()
+        self.assertEqual([row["species_code"] for row in summary["by_species"]], ["willow"])
+        self.assertEqual(summary["by_species"][0]["orders"], summary["totals"]["orders"])
+        self.assertEqual(summary["by_species"][0]["sightings"], summary["totals"]["sightings"])

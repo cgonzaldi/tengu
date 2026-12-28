@@ -126,6 +126,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
         FROM geo.species JOIN (SELECT species_code FROM species_orders
                                UNION SELECT species_code FROM species_sightings) codes USING (species_code)
         LEFT JOIN species_orders USING (species_code) LEFT JOIN species_sightings USING (species_code)
+        WHERE p_species IS NULL OR species_code = p_species
     )
     SELECT jsonb_build_object(
         'sample_data',true,
