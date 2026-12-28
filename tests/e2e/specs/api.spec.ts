@@ -751,7 +751,8 @@ test.describe('Browser token leakage check', () => {
       if (JWT_PATTERN.test(chunk)) {
         problems.push(`${label}: contains JWT-like string`);
       }
-      if (/authorization:\s*bearer\s+/i.test(chunk)) {
+      // GeoLibre's own help text shows "Authorization: Bearer ${TOKEN}", so look for a real value.
+      if (/authorization:\s*bearer\s+[A-Za-z0-9._~+/-]{16,}/i.test(chunk)) {
         problems.push(`${label}: contains Authorization Bearer header text`);
       }
       for (const secret of knownSecrets) {

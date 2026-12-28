@@ -18,6 +18,8 @@ export class TenguPage {
     await this.page.goto('/');
     await this.sampleDataLabel().waitFor({ state: 'visible' });
     await this.map().waitFor({ state: 'visible' });
+    // Tiles show a dash until the first data arrives.
+    await this.tileRegion('Orders').filter({ hasText: /\d/ }).waitFor({ state: 'visible' });
   }
 
   // Always-visible indicator
@@ -25,11 +27,10 @@ export class TenguPage {
     return this.page.getByText('Sample data', { exact: true });
   }
 
-  // Map canvas or SVG container
+  // The real page holds GeoLibre in a titled frame. The mock draws an SVG with the same name.
   map(): Locator {
-    return this.page.getByRole('img', {
-      name: /council areas, weed sightings and work orders map/i,
-    });
+    const name = /council areas, weed sightings and work orders map/i;
+    return this.page.getByTitle(name).or(this.page.getByRole('img', { name }));
   }
 
   // Layer toggles
@@ -54,7 +55,7 @@ export class TenguPage {
   async readTileValue(label: TileLabel): Promise<number> {
     const region = this.tileRegion(label);
     const text = (await region.textContent()) ?? '';
-    const match = text.match(/-?\d+/);
+    const match = text.replaceAll(',', '').match(/-?\d+/);
     if (!match) {
       throw new Error(`Could not read numeric value from tile "${label}": "${text}"`);
     }

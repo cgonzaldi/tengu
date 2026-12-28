@@ -1,0 +1,8 @@
+*
+!pipeline
+!integrations
+!tools/issue_token.py
+!config/seed.sh
+!config/viewer_token.py
+!data/public
+**/__pycache__

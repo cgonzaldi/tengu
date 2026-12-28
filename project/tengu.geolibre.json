@@ -1,0 +1,141 @@
+{
+  "version": "0.2.0",
+  "name": "Tengu",
+  "mapView": {
+    "center": [
+      145.1,
+      -37.88
+    ],
+    "zoom": 8.7,
+    "bearing": 0,
+    "pitch": 0
+  },
+  "basemapStyleUrl": "https://tiles.openfreemap.org/styles/positron",
+  "basemapVisible": true,
+  "basemapOpacity": 1,
+  "layers": [
+    {
+      "id": "sightings",
+      "name": "Weed sightings",
+      "type": "geojson",
+      "visible": true,
+      "opacity": 1,
+      "metadata": {},
+      "source": {
+        "type": "geojson",
+        "url": "/api/rpc/sightings_geojson"
+      },
+      "style": {
+        "fillColor": "#346B7A",
+        "fillOpacity": 0.85,
+        "circleRadius": 2.5,
+        "strokeColor": "#F4F1EA",
+        "strokeWidth": 0.5
+      },
+      "popup": {
+        "titleField": "common_name",
+        "showFeatureId": false,
+        "fields": [
+          {
+            "field": "observed_on",
+            "label": "Date"
+          },
+          {
+            "field": "lga_name",
+            "label": "Council"
+          },
+          {
+            "field": "provider",
+            "label": "Provider"
+          },
+          {
+            "field": "licence",
+            "label": "Licence"
+          },
+          {
+            "field": "source_url",
+            "label": "Record",
+            "kind": "link",
+            "format": {
+              "linkLabel": "Atlas of Living Australia"
+            }
+          }
+        ]
+      },
+      "capabilities": {
+        "query": true,
+        "create": false,
+        "update": false,
+        "delete": false
+      }
+    },
+    {
+      "id": "orders",
+      "name": "Work orders",
+      "type": "geojson",
+      "visible": true,
+      "opacity": 1,
+      "metadata": {},
+      "source": {
+        "type": "geojson",
+        "url": "/api/rpc/work_orders_geojson"
+      },
+      "style": {
+        "fillColor": "#D9A441",
+        "fillOpacity": 1,
+        "circleRadius": 4.5,
+        "strokeColor": "#1C2A22",
+        "strokeWidth": 1
+      },
+      "popup": {
+        "titleField": "site_name",
+        "showFeatureId": false,
+        "fields": [
+          {
+            "field": "order_id",
+            "label": "Order"
+          },
+          {
+            "field": "scheduled_on",
+            "label": "Date"
+          },
+          {
+            "field": "status",
+            "label": "Status"
+          },
+          {
+            "field": "species",
+            "label": "Species"
+          },
+          {
+            "field": "tasks",
+            "label": "Tasks"
+          },
+          {
+            "field": "description",
+            "label": "Description"
+          },
+          {
+            "field": "lga_name",
+            "label": "Council"
+          },
+          {
+            "field": "operator",
+            "label": "Operator"
+          }
+        ]
+      },
+      "capabilities": {
+        "query": true,
+        "create": false,
+        "update": false,
+        "delete": false
+      }
+    }
+  ],
+  "styles": {},
+  "interaction": {
+    "identify": "all"
+  },
+  "metadata": {}
+}

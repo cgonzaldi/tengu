@@ -11,7 +11,9 @@ All ports are bound to `127.0.0.1`.
 
 | Service | Port | What it is |
 |---|---|---|
-| `web` | 8502 | Gateway: GeoLibre at `/`, and the Tengu API at `/api/`. It adds the viewer token on the server side |
+| `web` | 8502 | Gateway: the Tengu page at `/` with GeoLibre as its map, and the Tengu API at `/api/`. It adds the viewer token on the server side |
+| `geolibre` | none | The map engine. Reached only through `web` |
+| `seed` | none | Loads the data and prepares the viewer token, then exits |
 | `api` | 8503 | PostgREST. Every call needs a token |
 | `db` | 5436 | PostGIS on Postgres 17, database `tengu` |
 
@@ -21,12 +23,14 @@ All ports are bound to `127.0.0.1`.
 |---|---|
 | `db/`, `pipeline/`, `integrations/`, `data/public/`, `tools/issue_token.py`, `tests/data/`, `pyproject.toml` | Data |
 | `tests/e2e/`, `README.md`, `docs/SOURCES.md` | Tests and documentation |
-| `compose.yml`, `.env.example`, `project/`, `config/`, `docs/contract.md`, `docs/design.md`, `tools/leak_check.py`, `LICENSE`, `.gitignore` | Integrator |
+| `compose.yml`, `.env.example`, `web/`, `project/`, `config/`, `tools/init_env.sh`, `docs/contract.md`, `docs/design.md`, `tools/leak_check.py`, `LICENSE`, `.gitignore` | Integrator |
 
 ## Environment variables
 
-`POSTGRES_PASSWORD`, `AUTHENTICATOR_PASSWORD`, `PGRST_JWT_SECRET` (at least 32 characters), `TENGU_VIEWER_TOKEN`,
-`DATABASE_URL`, `WEEDLINKS_API_URL` and `WEEDLINKS_API_TOKEN` (both optional). Values live in `.env`, never in git.
+`POSTGRES_PASSWORD`, `AUTHENTICATOR_PASSWORD`, `PGRST_JWT_SECRET` (at least 32 characters), and the optional
+`WEEDLINKS_API_URL` and `WEEDLINKS_API_TOKEN`. Values live in `.env`, never in git. `tools/init_env.sh` creates it.
+The viewer token is issued by `seed` and kept in a Docker volume that only `seed` and `web` can read.
+Tools run outside Docker also need `DATABASE_URL`.
 
 ## Database
 
