@@ -18,7 +18,7 @@ def load(connection, public=PUBLIC, generated=None):
     with connection.transaction(), connection.cursor() as cur:
         cur.execute("""
             TRUNCATE geo.lga, geo.sighting, geo.site, geo.work_order,
-                     geo.work_order_species, geo.work_order_task
+                     geo.work_order_species, geo.work_order_task, geo.work_log
         """)
         cur.executemany("""
             INSERT INTO geo.lga VALUES (%s,%s,ST_Multi(ST_GeomFromGeoJSON(%s)))
@@ -45,6 +45,10 @@ def load(connection, public=PUBLIC, generated=None):
         cur.executemany("INSERT INTO geo.work_order VALUES (%s,%s,%s,%s,%s,%s,%s)", sample["work_order"])
         cur.executemany("INSERT INTO geo.work_order_species VALUES (%s,%s)", sample["work_order_species"])
         cur.executemany("INSERT INTO geo.work_order_task VALUES (%s,%s,%s,%s)", sample["work_order_task"])
+        cur.executemany("""
+            INSERT INTO geo.work_log
+            VALUES (%s,%s,%s,%s,%s,%s,%s,ST_SetSRID(ST_MakePoint(%s,%s),4326))
+        """, sample["work_log"])
 
 
 if __name__ == "__main__":

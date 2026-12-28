@@ -70,6 +70,73 @@
       }
     },
     {
+      "id": "logs",
+      "name": "Work logs",
+      "type": "geojson",
+      "visible": true,
+      "opacity": 1,
+      "metadata": {},
+      "source": {
+        "type": "geojson",
+        "url": "/api/rpc/work_logs_geojson"
+      },
+      "style": {
+        "fillColor": "#1C2A22",
+        "fillOpacity": 1,
+        "circleRadius": 3.5,
+        "strokeColor": "#F4F1EA",
+        "strokeWidth": 0.8
+      },
+      "popup": {
+        "titleField": "activity_name",
+        "showFeatureId": false,
+        "fields": [
+          {
+            "field": "worked_on",
+            "label": "Date"
+          },
+          {
+            "field": "hours",
+            "label": "Hours"
+          },
+          {
+            "field": "people",
+            "label": "People"
+          },
+          {
+            "field": "note",
+            "label": "Note"
+          },
+          {
+            "field": "species",
+            "label": "Species"
+          },
+          {
+            "field": "site_name",
+            "label": "Site"
+          },
+          {
+            "field": "order_id",
+            "label": "Order"
+          },
+          {
+            "field": "lga_name",
+            "label": "Council"
+          },
+          {
+            "field": "operator",
+            "label": "Operator"
+          }
+        ]
+      },
+      "capabilities": {
+        "query": true,
+        "create": false,
+        "update": false,
+        "delete": false
+      }
+    },
+    {
       "id": "orders",
       "name": "Work orders",
       "type": "geojson",

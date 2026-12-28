@@ -28,10 +28,14 @@
 
   <main>
     <section class="map" aria-label="Map">
-      <iframe id="map" title="Council areas, weed sightings and work orders map"></iframe>
+      <iframe id="map" title="Council areas, weed sightings, work orders and work logs map"></iframe>
       <div class="legend">
         <label><input type="checkbox" id="show-sightings" checked> <i class="dot sighting"></i> Weed sightings</label>
         <label><input type="checkbox" id="show-orders" checked> <i class="dot order"></i> Work orders</label>
+        <label><input type="checkbox" id="show-logs" checked> <i class="dot log"></i> Work logs</label>
+        <label class="shade">Work log activity
+          <select id="activity"><option value="">All activities</option></select>
+        </label>
         <label><input type="checkbox" id="show-councils" checked> <i class="area"></i> Council areas</label>
         <label class="shade">Shade by
           <select id="shade">
@@ -62,6 +66,12 @@
         <div id="by-status" class="bars"></div>
       </section>
 
+      <section aria-labelledby="activity-title">
+        <h2 id="activity-title">Hours by activity</h2>
+        <p id="log-total" class="finding"></p>
+        <div id="by-activity" class="bars"></div>
+      </section>
+
       <section aria-labelledby="gap-title">
         <h2 id="gap-title">Sightings compared with work</h2>
         <p id="gap-highlight" class="finding"></p>
@@ -75,7 +85,7 @@
   </main>
 
   <footer>
-    Work orders and sites are invented, and Cristobal-Eco-Lab is not a real company. Sightings are a sample of at most 600
+    Work orders, work logs and sites are invented, and Cristobal-Eco-Lab is not a real company. Sightings are a sample of at most 600
     records per species, so counts do not show which weed is more common. Sightings: Atlas of Living Australia and its data
     providers. Council areas: Australian Bureau of Statistics, CC BY 4.0. Map: GeoLibre, OpenFreeMap, OpenStreetMap contributors.
   </footer>

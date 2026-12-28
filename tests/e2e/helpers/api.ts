@@ -50,6 +50,29 @@ export interface SummaryResponse {
     sightings: number;
     gap: number | null;
   }>;
+  work_logs: {
+    logs: number;
+    hours: number;
+    by_activity: Array<{ activity: string; logs: number; hours: number }>;
+  };
+}
+
+export interface WorkLogProperties {
+  log_id: string;
+  order_id: string;
+  worked_on: string;
+  month: string;
+  activity: string;
+  activity_name: string;
+  people: number;
+  hours: number;
+  note: string;
+  site_name: string;
+  asset_type: string;
+  lga_code: string;
+  lga_name: string;
+  species: string;
+  operator: string;
 }
 
 export interface GeoJsonFeatureCollection<P = Record<string, unknown>> {

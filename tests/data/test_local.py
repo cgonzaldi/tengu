@@ -6,7 +6,7 @@ from pathlib import Path
 
 import httpx
 
-from pipeline.generate import generate
+from pipeline.generate import NOTES, REFERENCE, TASKS, generate
 from integrations.weedlinks import sync
 
 
@@ -20,6 +20,25 @@ class LocalTests(unittest.TestCase):
             counts = Counter(row[0] for row in first[table])
             self.assertEqual(len(counts), 1200)
             self.assertTrue(all(1 <= count <= 3 for count in counts.values()))
+
+    def test_work_logs(self):
+        sample = generate()
+        status = {row[0]: row[5] for row in sample["work_order"]}
+        scheduled = {row[0]: row[4] for row in sample["work_order"]}
+        planned = {(row[0], TASKS[row[2]][1]) for row in sample["work_order_task"]}
+        logs = sample["work_log"]
+        self.assertEqual(len({row[0] for row in logs}), len(logs))
+        self.assertEqual({row[3] for row in logs}, {activity for _, activity in TASKS.values()})
+        for _, order_id, worked, activity, people, hours, note, _, _ in logs:
+            self.assertIn(status[order_id], {"in_progress", "completed"})
+            self.assertIn((order_id, activity), planned)
+            self.assertTrue(scheduled[order_id] <= worked <= REFERENCE.isoformat())
+            self.assertLessEqual(hours, people * 7.5)
+            self.assertIn(note, NOTES[activity])
+        hours = Counter()
+        for row in logs:
+            hours[row[3]] += row[5]
+        self.assertEqual(hours.most_common(1)[0][0], "chemical_spray")
 
     def test_public_data(self):
         directory = Path("data/public")

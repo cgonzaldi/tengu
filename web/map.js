@@ -18,7 +18,7 @@ function boundsOf(collection) {
 export function connectMap(frame) {
   const waiting = new Map();
   const drawn = new Set();
-  const visible = { sightings: true, orders: true, councils: true };
+  const visible = { sightings: true, orders: true, logs: true, councils: true };
   let sequence = 0;
   let current = null;
   let lastCouncil = '';
@@ -60,8 +60,8 @@ export function connectMap(frame) {
   const loaded = projectReady();
   loaded.catch(() => {});
 
-  function pointFilter(dateField, speciesTest, view) {
-    const tests = [];
+  function pointFilter(dateField, speciesTest, view, extra = []) {
+    const tests = [...extra];
     if (view.from) tests.push(['>=', ['get', dateField], view.from], ['<=', ['get', dateField], view.to]);
     if (view.species) tests.push(speciesTest);
     if (view.council) tests.push(['==', ['get', 'lga_code'], view.council]);
@@ -102,6 +102,9 @@ export function connectMap(frame) {
       expression: pointFilter('observed_on', ['==', ['get', 'species_code'], view.species], view) });
     await send('setFilter', { layerId: 'orders',
       expression: pointFilter('scheduled_on', ['in', view.speciesName, ['get', 'species']], view) });
+    await send('setFilter', { layerId: 'logs',
+      expression: pointFilter('worked_on', ['in', view.speciesName, ['get', 'species']], view,
+        view.activity ? [['==', ['get', 'activity'], view.activity]] : []) });
     if (view.council !== lastCouncil) {
       lastCouncil = view.council;
       await send('setView', view.council ? { bbox: boundsOf(view.councils) } : HOME);

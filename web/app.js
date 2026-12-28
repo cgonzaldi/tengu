@@ -4,6 +4,10 @@ const $ = (id) => document.getElementById(id);
 const number = new Intl.NumberFormat('en-AU');
 const signed = new Intl.NumberFormat('en-AU', { signDisplay: 'exceptZero', minimumFractionDigits: 1 });
 const STATUS = { planned: 'Planned', in_progress: 'In progress', completed: 'Completed', cancelled: 'Cancelled' };
+const ACTIVITY = {
+  chemical_spray: 'Chemical spray', brushcutting: 'Brushcutting', hand_weeding: 'Hand weeding', cut_and_paint: 'Cut and paint',
+  planting: 'Planting', litter_removal: 'Litter removal', watering: 'Watering',
+};
 const RAMP = ['#E8EEDD', '#C3D4AE', '#93B37F', '#5E8F5A', '#2F5D46'];
 // Two hues with a neutral middle: more work than sightings, balanced, more sightings than work.
 const GAP_SCALE = [[-100, '#7A5A43', 'More work'], [-3, '#C2AD9C', ''], [-1, '#E2DDD2', 'Balanced'], [1, '#8FB0B8', ''], [3, '#346B7A', 'More sightings']];
@@ -33,9 +37,9 @@ async function read(name, query) {
   return response.json();
 }
 
-function slot(label, value) {
+function slot(label, value, unit = 'orders') {
   const node = element('div', undefined, 'slot');
-  const text = `${number.format(value)} orders, ${label}`;
+  const text = `${number.format(value)} ${unit}, ${label}`;
   node.tabIndex = 0;
   node.setAttribute('role', 'img');
   node.setAttribute('aria-label', text);
@@ -103,6 +107,19 @@ function drawStatuses(rows) {
   }));
 }
 
+function drawActivities({ logs, hours, by_activity: rows }) {
+  $('log-total').textContent = logs ? `${number.format(logs)} work logs, ${number.format(hours)} hours.` : 'No work logs match these filters.';
+  const top = Math.max(...rows.map((row) => row.hours), 1);
+  $('by-activity').replaceChildren(...rows.flatMap((row) => {
+    const name = ACTIVITY[row.activity];
+    const node = slot(`${name.toLowerCase()}, ${number.format(row.logs)} logs`, row.hours, 'hours');
+    const mark = element('div', undefined, 'mark');
+    mark.style.width = `${(row.hours / top) * 75}%`;
+    node.append(mark, element('span', number.format(row.hours)));
+    return [element('span', name), node];
+  }));
+}
+
 function drawGap(councils) {
   const ranked = councils.filter((row) => row.gap !== null && row.sightings + row.orders > 0).sort((a, b) => b.gap - a.gap);
   $('gap-rows').replaceChildren(...ranked.slice(0, 5).map((row) => {
@@ -151,6 +168,7 @@ async function refresh() {
     }
     drawMonths(summary.by_month);
     drawStatuses(summary.by_status);
+    drawActivities(summary.work_logs);
     drawGap(summary.by_council);
     const scale = scaleFor(field, summary.by_council);
     drawScale(scale);
@@ -159,7 +177,7 @@ async function refresh() {
       key: `${field}?${query}`, councils, field, scale,
       from: query.get('p_from'), to: query.get('p_to'),
       species: $('species').value, speciesName: $('species').selectedOptions[0].textContent,
-      council: $('council').value, isCurrent: () => turn === latest,
+      council: $('council').value, activity: $('activity').value, isCurrent: () => turn === latest,
     });
   } catch (error) {
     if (turn !== latest) return;
@@ -182,8 +200,9 @@ async function start() {
   } catch (error) {
     console.error(error);
   }
-  for (const id of ['period', 'species', 'council', 'shade']) $(id).addEventListener('change', refresh);
-  for (const layer of ['sightings', 'orders', 'councils']) {
+  $('activity').append(...Object.entries(ACTIVITY).map(([value, label]) => new Option(label, value)));
+  for (const id of ['period', 'species', 'council', 'activity', 'shade']) $(id).addEventListener('change', refresh);
+  for (const layer of ['sightings', 'orders', 'logs', 'councils']) {
     $(`show-${layer}`).addEventListener('change', (event) => map.toggle(layer, event.target.checked));
   }
   $('filters').addEventListener('submit', (event) => event.preventDefault());

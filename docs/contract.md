@@ -46,13 +46,15 @@ SQL files in `db/` are numbered and run in order when the database is first crea
 | `geo.work_order` | `order_id` text key, `site_id`, `operator`, `order_type`, `scheduled_on` date, `status`, `description` |
 | `geo.work_order_species` | `order_id`, `species_code`, both as key |
 | `geo.work_order_task` | `order_id`, `task_no`, `task_type`, `active_ingredient` null. Key is `order_id`, `task_no` |
+| `geo.work_log` | `log_id` text key, `order_id`, `worked_on` date, `activity`, `people`, `hours`, `note`, `geom` Point |
 | `auth.partner_token` | `jti` uuid key, `partner`, `role`, `issued_at`, `expires_at`, `cancelled_at` null |
 
 Allowed values:
 
 - `asset_type`: `waterway`, `wetland`, `drain`, `retarding_basin`, `treatment_plant`, `pump_station`
 - `status`: `planned`, `in_progress`, `completed`, `cancelled`. **Open** means `planned` or `in_progress`
-- `task_type`: `spray`, `cut_and_paint`, `hand_removal`, `slashing`, `planting`, `litter_removal`
+- `task_type`: `spray`, `cut_and_paint`, `hand_removal`, `slashing`, `planting`, `litter_removal`, `watering`
+- `activity`: `chemical_spray`, `brushcutting`, `hand_weeding`, `cut_and_paint`, `planting`, `litter_removal`, `watering`
 - `order_type`: `planned_maintenance`, `reactive`
 - `operator`: always `Cristobal-Eco-Lab`, an invented company
 - `licence`: `CC-BY` or `CC0`
@@ -78,8 +80,8 @@ Every function takes the same optional filters:
 
 | Parameter | Meaning |
 |---|---|
-| `p_from`, `p_to` | Dates as `YYYY-MM-DD`, both inclusive. They apply to `observed_on` and `scheduled_on` |
-| `p_species` | One `species_code`. An order matches when it targets that species |
+| `p_from`, `p_to` | Dates as `YYYY-MM-DD`, both inclusive. They apply to `observed_on`, `scheduled_on` and `worked_on` |
+| `p_species` | One `species_code`. An order matches when it targets that species, and so do its logs |
 | `p_council` | One `lga_code` |
 
 An unknown species or council gives empty lists (councils included) and zero totals, not an error. An invalid date gives
@@ -101,6 +103,10 @@ Coordinates have at most 5 decimal places. Lists have a stable order, so equal c
 `lga_code`, `lga_name`, `scheduled_on`, `month` (`YYYY-MM`), `order_type`, `status`, `species` and `tasks` (text joined
 with `, `, common names and task types), `description`, `operator`.
 
+**`work_logs_geojson`**: FeatureCollection of points at the work area, near the site. One log is one activity on one day.
+Properties: `log_id`, `order_id`, `worked_on`, `month` (`YYYY-MM`), `activity`, `activity_name` (for display), `people`,
+`hours` (all people together), `note`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `species`, `operator`.
+
 **`summary`**:
 
 ```json
@@ -110,19 +116,21 @@ with `, `, common names and task types), `description`, `operator`.
   "by_month": [{"month": "2026-01", "orders": 0, "sightings": 0}],
   "by_status": [{"status": "planned", "orders": 0}],
   "by_species": [{"species_code": "willow", "common_name": "Willow", "botanical_name": "Salix spp.", "orders": 0, "sightings": 0}],
-  "by_council": [{"lga_code": "00000", "lga_name": "Example", "orders": 0, "open_orders": 0, "sites": 0, "sightings": 0, "gap": null}]
+  "by_council": [{"lga_code": "00000", "lga_name": "Example", "orders": 0, "open_orders": 0, "sites": 0, "sightings": 0, "gap": null}],
+  "work_logs": {"logs": 0, "hours": 0, "by_activity": [{"activity": "watering", "logs": 0, "hours": 0}]}
 }
 ```
 
 - An order counts once in `totals`, and once for each species it targets in `by_species`.
 - `by_month` and `by_species` list only rows with data. `by_status` always lists all four statuses.
+- `work_logs.by_activity` lists only activities with logs, most hours first.
 - With `p_species`, `by_species` lists only that species, even when a matching order also targets others.
 
 ## Tokens
 
 - `Authorization: Bearer <JWT>`, signed HS256 with `PGRST_JWT_SECRET`.
 - Claims: `role`, `sub` (partner name), `jti`, `iat`, `exp`.
-- Roles: `tengu_viewer` (Tengu's own web page) and `tengu_partner` (another platform). Both can only run the four functions.
+- Roles: `tengu_viewer` (Tengu's own web page) and `tengu_partner` (another platform). Both can only run the five functions.
 - There is no anonymous role. The PostgREST login role is `authenticator`.
 - `auth.check_token()` runs before each request (`db-pre-request`). It accepts only a `jti` in `auth.partner_token` that is
   not cancelled and whose role matches.
@@ -153,9 +161,9 @@ It matches on `botanical_name`, updates `common_name` and `weed_status` of speci
 
 The Tengu map shows these exact labels:
 
-- Layers: `Council areas`, `Weed sightings`, `Work orders`
+- Layers: `Council areas`, `Weed sightings`, `Work orders`, `Work logs`
 - Dashboard tiles: `Orders`, `Open orders`, `Sites`, `Sightings`
-- Charts: `Orders by month`, `Orders by status`
+- Charts: `Orders by month`, `Orders by status`, `Hours by activity`
 - Selectors: `Species`, `Council`
 - Always visible: `Sample data`
 
@@ -168,6 +176,6 @@ how common two species are. The page and the README say so.
 ## Rules for everything in this repository
 
 1. The repository is public. Write nothing that names a real client, water authority or contractor.
-2. Work orders, sites and tasks are invented. Public data keeps its licence and credit.
+2. Work orders, sites, tasks and work logs are invented. Public data keeps its licence and credit.
 3. No observer names, email addresses, tokens, passwords or machine paths.
 4. Australian English.

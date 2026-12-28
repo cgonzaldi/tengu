@@ -4,7 +4,7 @@
 
 import type { Locator, Page } from '@playwright/test';
 
-export type LayerLabel = 'Council areas' | 'Weed sightings' | 'Work orders';
+export type LayerLabel = 'Council areas' | 'Weed sightings' | 'Work orders' | 'Work logs';
 export type TileLabel = 'Orders' | 'Open orders' | 'Sites' | 'Sightings';
 
 export class TenguPage {
@@ -29,7 +29,7 @@ export class TenguPage {
 
   // The real page holds GeoLibre in a titled frame. The mock draws an SVG with the same name.
   map(): Locator {
-    const name = /council areas, weed sightings and work orders map/i;
+    const name = /council areas, weed sightings, work orders and work logs map/i;
     return this.page.getByTitle(name).or(this.page.getByRole('img', { name }));
   }
 
@@ -83,6 +83,10 @@ export class TenguPage {
 
   ordersByStatusChart(): Locator {
     return this.page.getByRole('region', { name: 'Orders by status', exact: true });
+  }
+
+  hoursByActivityChart(): Locator {
+    return this.page.getByRole('region', { name: 'Hours by activity', exact: true });
   }
 
   // Gap comparison

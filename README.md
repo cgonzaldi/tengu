@@ -2,23 +2,23 @@
 
 Tengu is an open-source map platform on PostGIS by Shinrinyoku Tech (SYT). It brings together public weed sighting records, local council boundaries (LGA polygons), and field work orders behind a read-only API secured with bearer tokens.
 
-> **Sample data notice.** All work orders, sites and tasks in this repository are invented sample records. The operator named in those records, `Cristobal-Eco-Lab`, is not a real company. No real client, water authority, contractor or observer is named. `active_ingredient` stays in the database and is not returned by the API; anything that displays it later must carry the words "Example only, not application advice".
+> **Sample data notice.** All work orders, sites, tasks and work logs in this repository are invented sample records. The operator named in those records, `Cristobal-Eco-Lab`, is not a real company. No real client, water authority, contractor or observer is named. `active_ingredient` stays in the database and is not returned by the API; anything that displays it later must carry the words "Example only, not application advice".
 
 ## What Tengu shows
 
-The web interface displays three map layers, four dashboard tiles, two charts, and two filters:
+The web interface displays four map layers, four dashboard tiles, three charts, and filters:
 
-- **Layers:** `Council areas`, `Weed sightings`, `Work orders`.
+- **Layers:** `Council areas`, `Weed sightings`, `Work orders`, `Work logs`.
 - **Dashboard tiles:** `Orders`, `Open orders`, `Sites`, `Sightings`.
-- **Charts:** `Orders by month`, `Orders by status`.
-- **Selectors:** `Species`, `Council`.
+- **Charts:** `Orders by month`, `Orders by status`, `Hours by activity`.
+- **Selectors:** `Period`, `Species`, `Council`, and `Work log activity` for the map.
 - **Always-visible label:** `Sample data`.
 
 Sightings are a sample of at most 600 records per species, so counts do not compare how common two species are. Both the web page and this README state that limit.
 
 For each council area, Tengu calculates an illustrative **gap**: the council's share of all weed sightings minus its share of all work orders, expressed in percentage points to one decimal place. Shares cover every council for the selected period and species. Gap is `null` when either total is zero. Gap is always described as illustrative because sighting volume reflects reporting effort as well as weed presence.
 
-![The Tengu map with every species: council areas shaded by work orders, weed sightings and work order sites](docs/images/map.png)
+![The Tengu map with every species: council areas shaded by work orders, weed sightings, work order sites and work logs](docs/images/map.png)
 
 ![The same map filtered to blackberry, with totals and charts for that species](docs/images/blackberry.png)
 
@@ -36,9 +36,9 @@ flowchart LR
 
 Database schemas:
 
-- `geo`: base tables for councils, species, sightings, sites, work orders, and tasks. Not exposed by the API.
+- `geo`: base tables for councils, species, sightings, sites, work orders, tasks, and work logs. Not exposed by the API.
 - `auth`: `partner_token` table storing token identifiers (`jti`), partner names, roles, expiry, and cancellation timestamps. Not exposed by the API.
-- `api`: four read-only functions exposed through PostgREST.
+- `api`: five read-only functions exposed through PostgREST.
 
 ## Quick start
 
@@ -61,6 +61,13 @@ Prerequisite: Docker with Compose.
 4. Confirm the API responds with a valid token at `http://127.0.0.1:8503/rpc/summary`.
 
 If a container does not start again after a stop on Docker Desktop (`error mounting ... no such file or directory`), run `docker compose up -d --force-recreate`. The data is kept.
+
+To move a database made by version 0.1.0 to this version and keep its tokens, run this once:
+
+```sh
+docker compose exec -T db psql -U postgres -d tengu -v ON_ERROR_STOP=1 < db/004_work_logs.sql
+docker compose up -d --build --force-recreate
+```
 
 Secrets live in `.env` only and are never committed to git.
 
@@ -89,11 +96,12 @@ Send the token in the `Authorization` header to `http://127.0.0.1:8503/rpc/<func
 | `councils_geojson` | GeoJSON FeatureCollection of council polygons (`lga_code`, `lga_name`, `sightings`, `orders`, `open_orders`, `sites`, `gap`) |
 | `sightings_geojson` | GeoJSON FeatureCollection of sighting points (`sighting_id`, `species_code`, `common_name`, `observed_on`, `lga_code`, `lga_name`, `provider`, `licence`, `source_url`) |
 | `work_orders_geojson` | GeoJSON FeatureCollection of work order points at each site (`order_id`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `scheduled_on`, `month`, `order_type`, `status`, `species`, `tasks`, `description`, `operator`) |
-| `summary` | JSON object with `sample_data`, `totals`, `by_month`, `by_status`, `by_species`, and `by_council` |
+| `work_logs_geojson` | GeoJSON FeatureCollection of daily work logs near each site (`log_id`, `order_id`, `worked_on`, `month`, `activity`, `activity_name`, `people`, `hours`, `note`, `site_name`, `asset_type`, `lga_code`, `lga_name`, `species`, `operator`) |
+| `summary` | JSON object with `sample_data`, `totals`, `by_month`, `by_status`, `by_species`, `by_council`, and `work_logs` |
 
-All four functions accept the same optional query parameters:
+All five functions accept the same optional query parameters:
 
-- `p_from`, `p_to`: inclusive dates formatted as `YYYY-MM-DD`. Applied to `observed_on` and `scheduled_on`.
+- `p_from`, `p_to`: inclusive dates formatted as `YYYY-MM-DD`. Applied to `observed_on`, `scheduled_on` and `worked_on`.
 - `p_species`: one `species_code`. An order matches when it targets that species.
 - `p_council`: one `lga_code`.
 
@@ -144,7 +152,7 @@ Run the API checks against the large mock dataset (5,000 sightings across 10 spe
 npm run test:api:large
 ```
 
-Run the four user journeys and record one `1920 x 1080` WebM video per journey, with steady pacing pauses:
+Run the five user journeys and record one `1920 x 1080` WebM video per journey, with steady pacing pauses:
 
 ```sh
 npm run test:record
@@ -179,4 +187,4 @@ Playwright uses Chromium. If Chromium is not yet installed on a new machine, ins
 - **Code:** MIT License. See [LICENSE](LICENSE). Copyright (c) 2026 Shinrinyoku Tech (SYT).
 - **Name and logo:** The Tengu name and logo belong to Shinrinyoku Tech (SYT) and are not covered by the MIT licence.
 - **Public data:** Public datasets keep their own licences and attribution requirements. See [docs/SOURCES.md](docs/SOURCES.md).
-- **Work orders, sites and tasks:** Invented sample data with no real operational records.
+- **Work orders, sites, tasks and work logs:** Invented sample data with no real operational records.

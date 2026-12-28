@@ -128,4 +128,23 @@ test.describe('Tengu user journeys', () => {
     await expect(tengu.readTileValue('Orders')).resolves.toBe(highest.orders);
     await pause(page, 1600);
   });
+
+  test('5. See the work logs: hours by activity match the API', async ({ page, request }) => {
+    const tengu = new TenguPage(page);
+    const text = ({ logs, hours }: SummaryResponse['work_logs']) =>
+      logs ? `${logs.toLocaleString('en-AU')} work logs, ${hours.toLocaleString('en-AU')} hours.` : 'No work logs match these filters.';
+    const all = await fetchGatewayJson<SummaryResponse>(request, 'summary');
+    const council = all.by_council.find((c) => c.orders > 0)!;
+    const one = await fetchGatewayJson<SummaryResponse>(request, 'summary', { p_council: council.lga_code });
+
+    await tengu.open();
+    await expect(tengu.layerToggle('Work logs')).toBeChecked();
+    await expect(tengu.hoursByActivityChart()).toContainText(text(all.work_logs));
+    await tengu.hoursByActivityChart().scrollIntoViewIfNeeded();
+    await pause(page, 1600);
+
+    await tengu.selectCouncil(council.lga_name);
+    await expect(tengu.hoursByActivityChart()).toContainText(text(one.work_logs));
+    await pause(page, 1600);
+  });
 });

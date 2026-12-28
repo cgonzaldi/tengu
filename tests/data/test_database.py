@@ -11,12 +11,13 @@ from tools.issue_token import issue
 
 TABLES = (
     "geo.lga", "geo.species", "geo.sighting", "geo.site", "geo.work_order",
-    "geo.work_order_species", "geo.work_order_task", "auth.partner_token",
+    "geo.work_order_species", "geo.work_order_task", "geo.work_log", "auth.partner_token",
 )
 PROPERTIES = {
     "councils_geojson": "lga_code lga_name sightings orders open_orders sites gap",
     "sightings_geojson": "sighting_id species_code common_name observed_on lga_code lga_name provider licence source_url",
     "work_orders_geojson": "order_id site_name asset_type lga_code lga_name scheduled_on month order_type status species tasks description operator",
+    "work_logs_geojson": "log_id order_id worked_on month activity activity_name people hours note site_name asset_type lga_code lga_name species operator",
 }
 
 
@@ -50,6 +51,10 @@ class DatabaseTests(unittest.TestCase):
                 SELECT count(*) FROM geo.{table} t JOIN geo.lga l USING (lga_code)
                 WHERE NOT ST_Contains(l.geom, t.geom)
             """).fetchone()[0], 0)
+        self.assertEqual(self.db.execute("""
+            SELECT count(*) FROM geo.work_log g JOIN geo.work_order USING (order_id) JOIN geo.site s USING (site_id)
+            JOIN geo.lga l USING (lga_code) WHERE NOT ST_Contains(l.geom, g.geom)
+        """).fetchone()[0], 0)
 
     def test_tokens_and_permissions(self):
         viewer = self.tokens["tengu_viewer"]
@@ -94,7 +99,7 @@ class DatabaseTests(unittest.TestCase):
             values.update(params)
             summary = self.request("/rpc/summary", token, params=params).json()
             self.assertEqual(set(summary), {"sample_data", "totals", "by_month", "by_status",
-                                            "by_species", "by_council"})
+                                            "by_species", "by_council", "work_logs"})
             self.assertIs(summary["sample_data"], True)
             self.assertEqual({row["status"] for row in summary["by_status"]},
                              {"planned", "in_progress", "completed", "cancelled"})

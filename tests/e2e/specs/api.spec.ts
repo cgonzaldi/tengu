@@ -10,6 +10,7 @@ import {
   resolveTokens,
   type SightingProperties,
   type SummaryResponse,
+  type WorkLogProperties,
   type WorkOrderProperties,
 } from '../helpers/api';
 
@@ -575,7 +576,7 @@ test.describe('API filters and invalid input', () => {
   });
 
   test('invalid dates return HTTP 400 on every function', async ({ request }) => {
-    const fns = ['councils_geojson', 'sightings_geojson', 'work_orders_geojson', 'summary'];
+    const fns = ['councils_geojson', 'sightings_geojson', 'work_orders_geojson', 'work_logs_geojson', 'summary'];
     const invalidCases: Array<Record<string, string>> = [
       { p_from: 'not-a-date' },
       { p_to: '2026-13-01' },
@@ -644,9 +645,9 @@ test.describe('Token enforcement on /rpc/', () => {
     expect(res.status()).toBe(403);
   });
 
-  test('valid partner token can call all four read-only functions', async ({ request }) => {
+  test('valid partner token can call all five read-only functions', async ({ request }) => {
     test.skip(!tokens.partner, 'TENGU_PARTNER_TOKEN not set');
-    const fns = ['councils_geojson', 'sightings_geojson', 'work_orders_geojson', 'summary'];
+    const fns = ['councils_geojson', 'sightings_geojson', 'work_orders_geojson', 'work_logs_geojson', 'summary'];
     const problems: string[] = [];
     for (const fn of fns) {
       const res = await request.get(`${apiUrl}/rpc/${fn}`, {
@@ -764,4 +765,55 @@ test.describe('Browser token leakage check', () => {
 
     expect(problems).toEqual([]);
   });
+});
+
+test.describe('Work logs', () => {
+  const LOG_KEYS = [
+    'activity', 'activity_name', 'asset_type', 'hours', 'lga_code', 'lga_name', 'log_id', 'month', 'note', 'operator',
+    'order_id', 'people', 'site_name', 'species', 'worked_on',
+  ];
+
+  test('work_logs_geojson has the agreed fields, and belongs to orders that have started', async ({ request }) => {
+    const [text, again, orders] = await Promise.all([
+      fetchGatewayText(request, 'work_logs_geojson'),
+      fetchGatewayText(request, 'work_logs_geojson'),
+      fetchGatewayJson<GeoJsonFeatureCollection<WorkOrderProperties>>(request, 'work_orders_geojson'),
+    ]);
+    expect(again).toBe(text);
+    const logs = (JSON.parse(text) as GeoJsonFeatureCollection<WorkLogProperties>).features;
+    expect(logs.length).toBeGreaterThan(0);
+    const statusOf = new Map(orders.features.map((f) => [f.properties.order_id, f.properties.status]));
+    const problems = logs.filter(({ geometry, properties: p }) =>
+      Object.keys(p).sort().join() !== LOG_KEYS.join() ||
+      maxDecimalPlacesInCoords(geometry.coordinates) > 5 ||
+      !['in_progress', 'completed'].includes(statusOf.get(p.order_id) ?? '') ||
+      p.operator !== 'Cristobal-Eco-Lab' || p.hours <= 0 || p.month !== p.worked_on.slice(0, 7));
+    expect(problems).toEqual([]);
+  });
+
+  for (const pick of ['none', 'species', 'council', 'period'] as const) {
+    test(`summary.work_logs agrees with the logs (filter: ${pick})`, async ({ request }) => {
+      const base = await fetchGatewayJson<SummaryResponse>(request, 'summary');
+      const filters = {
+        none: {},
+        species: { p_species: base.by_species[0].species_code },
+        council: { p_council: base.by_council[0].lga_code },
+        period: { p_from: '2026-01-01', p_to: '2026-12-31' },
+      }[pick];
+      const [summary, logs] = await Promise.all([
+        fetchGatewayJson<SummaryResponse>(request, 'summary', filters),
+        fetchGatewayJson<GeoJsonFeatureCollection<WorkLogProperties>>(request, 'work_logs_geojson', filters),
+      ]);
+      const hours = (rows: WorkLogProperties[]) => rows.reduce((sum, row) => sum + row.hours, 0);
+      const rows = logs.features.map((f) => f.properties);
+      expect(summary.work_logs.logs).toBe(rows.length);
+      expect(summary.work_logs.hours).toBeCloseTo(hours(rows), 1);
+      for (const row of summary.work_logs.by_activity) {
+        const same = rows.filter((log) => log.activity === row.activity);
+        expect(row.logs).toBe(same.length);
+        expect(row.hours).toBeCloseTo(hours(same), 1);
+      }
+      if (pick === 'period') expect(rows.every((r) => r.worked_on.startsWith('2026'))).toBe(true);
+    });
+  }
 });

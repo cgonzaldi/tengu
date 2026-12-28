@@ -281,6 +281,10 @@ export function renderMockPage() {
             <span>Work orders</span>
             <span class="swatch swatch-order" aria-hidden="true"></span>
           </label>
+          <label class="layer-item">
+            <input type="checkbox" id="layer-logs" checked />
+            <span>Work logs</span>
+          </label>
         </div>
       </section>
 
@@ -308,7 +312,7 @@ export function renderMockPage() {
         <span id="map-status">EPSG:4326 synthetic grid</span>
         <span>Operator: Cristobal-Eco-Lab (invented)</span>
       </div>
-      <svg id="map-svg" viewBox="0 0 800 620" role="img" aria-label="Council areas, weed sightings and work orders map">
+      <svg id="map-svg" viewBox="0 0 800 620" role="img" aria-label="Council areas, weed sightings, work orders and work logs map">
         <g id="layer-group-councils"></g>
         <g id="layer-group-sightings"></g>
         <g id="layer-group-orders"></g>
@@ -344,6 +348,11 @@ export function renderMockPage() {
       <section class="chart-box" aria-label="Orders by status">
         <h2>Orders by status</h2>
         <svg id="chart-status" viewBox="0 0 380 150" role="img" aria-label="Orders by status chart"></svg>
+      </section>
+
+      <section class="chart-box" aria-label="Hours by activity">
+        <h2>Hours by activity</h2>
+        <p class="note" id="log-total"></p>
       </section>
     </aside>
   </main>
@@ -476,6 +485,10 @@ export function renderMockPage() {
 
       renderBarChart('chart-month', summary.by_month, 'month', 'orders', '#1f5f8b');
       renderBarChart('chart-status', summary.by_status, 'status', 'orders', '#2f664b');
+
+      document.getElementById('log-total').textContent = summary.work_logs.logs
+        ? summary.work_logs.logs.toLocaleString('en-AU') + ' work logs, ' + summary.work_logs.hours.toLocaleString('en-AU') + ' hours.'
+        : 'No work logs match these filters.';
 
       // Gap table
       const tbody = document.getElementById('gap-tbody');

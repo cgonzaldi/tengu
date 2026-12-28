@@ -436,4 +436,18 @@ const dataset = isLarge
 export const species = [...dataset.species].sort((a, b) => a.species_code.localeCompare(b.species_code));
 export const sites = dataset.sites;
 export const workOrders = [...dataset.workOrders].sort((a, b) => a.order_id.localeCompare(b.order_id));
+
+// Two logs for each finished order: one on the day, one a day later. Activities follow in turn.
+export const ACTIVITIES = [
+  'chemical_spray', 'brushcutting', 'hand_weeding', 'cut_and_paint', 'planting', 'litter_removal', 'watering',
+];
+export const workLogs = workOrders.filter((o) => o.status === 'completed').flatMap((o, i) => [0, 1].map((day) => ({
+  log_id: `L-${pad(i * 2 + day + 1, 5)}`,
+  order_id: o.order_id,
+  worked_on: new Date(Date.parse(o.scheduled_on) + day * 86400000).toISOString().slice(0, 10),
+  activity: ACTIVITIES[(i + day) % ACTIVITIES.length],
+  people: 2 + (i % 3),
+  hours: 6 + (i % 4) * 2.5,
+  note: 'Invented log.',
+})));
 export const sightings = [...dataset.sightings].sort((a, b) => a.sighting_id.localeCompare(b.sighting_id));

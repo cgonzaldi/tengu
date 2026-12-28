@@ -28,7 +28,7 @@ For actual downloaded record counts, file checksums, and retrieval dates, refer 
 
 ### Invented sample records
 
-Work orders, sites, tasks, and operator details (`Cristobal-Eco-Lab`) are invented for demonstration and testing. They are not drawn from any real council, water authority, contractor, or field survey.
+Work orders, sites, tasks, work logs, and operator details (`Cristobal-Eco-Lab`) are invented for demonstration and testing. They are not drawn from any real council, water authority, contractor, or field survey.
 
 ## Open-source software components
 
