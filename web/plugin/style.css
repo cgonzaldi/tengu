@@ -1,0 +1,77 @@
+/* The Tengu panel. Text and surfaces use GeoLibre's colour variables. --data is SYT Water, lighter on dark. */
+.tengu { --data: #346B7A; --due: #D9A441; height: 100%; display: flex; flex-direction: column; font-size: 13px; line-height: 1.45; color: hsl(var(--foreground)); }
+.dark .tengu { --data: #6FB1C2; }
+.tengu > :not(.body, .tip) { flex: none; padding-inline: 12px; }
+.tengu .data-label { padding-block: 6px; background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+.tengu .data-label:empty { display: none; }
+.tengu .body { flex: 1; min-height: 0; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 16px; outline: none; }
+.tengu .body > * { flex: none; }
+.tengu :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
+.tengu h2 { font-size: 16px; font-weight: 650; }
+.tengu h3 { font-size: 13px; font-weight: 650; }
+.tengu :is(section, article, details) { display: grid; gap: 8px; min-width: 0; }
+.tengu details:not([open]) { display: block; }
+.tengu details > * + * { margin-top: 8px; }
+.tengu summary { cursor: pointer; font-weight: 650; }
+.tengu .quiet { color: hsl(var(--muted-foreground)); }
+.tengu a, .tengu .link { color: hsl(var(--primary)); text-decoration: underline; text-underline-offset: 2px; }
+.tengu .link { justify-self: start; padding: 2px 0; }
+.tengu :is(button, select) { font: inherit; color: inherit; }
+.tengu button { cursor: pointer; background: none; border: 0; text-align: left; }
+.tengu :is(button, select, summary, a):focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+.tengu select { width: 100%; min-width: 0; padding: 5px 6px; background: hsl(var(--background)); border: 1px solid hsl(var(--input)); border-radius: var(--radius); }
+
+.tengu .filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 10px; }
+.tengu .filters label { display: grid; gap: 2px; font-size: 12px; }
+.tengu .filters select { font-size: 13px; }
+.tengu .chips { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+.tengu .chips:empty { display: none; }
+.tengu .chip { padding: 2px 8px; border-radius: 99px; background: hsl(var(--accent)); color: hsl(var(--accent-foreground)); }
+.tengu .tabs { display: flex; gap: 4px; margin-top: 10px; border-bottom: 1px solid hsl(var(--border)); }
+.tengu [role='tab'] { padding: 6px 9px; border-bottom: 2px solid transparent; color: hsl(var(--muted-foreground)); }
+.tengu [role='tab'][aria-selected='true'] { color: hsl(var(--foreground)); border-color: hsl(var(--primary)); font-weight: 650; }
+
+.tengu .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; }
+.tengu .tile { display: grid; padding: 8px 10px; border-radius: var(--radius); background: hsl(var(--secondary)); }
+.tengu .tile span { font-size: 12px; }
+.tengu .tile strong { font-size: 19px; font-weight: 650; }
+.tengu .measure { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+
+.tengu .items { list-style: none; display: grid; }
+.tengu .item { width: 100%; display: grid; gap: 1px; padding: 8px 4px; border-top: 1px solid hsl(var(--border)); }
+.tengu .item:hover { background: hsl(var(--accent)); }
+.tengu .head { display: flex; justify-content: space-between; gap: 8px; }
+.tengu .state { flex: none; display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+.tengu .state::before { content: ''; width: 9px; height: 9px; border-radius: 50%; border: 1px solid hsl(var(--foreground)); }
+.tengu .state.due::before { background: var(--due); }
+.tengu .state.coming::before { background: var(--data); }
+.tengu .state.check::before { background: hsl(var(--background)); }
+.tengu .state.ended::before { border-style: dashed; }
+.tengu .card { padding: 10px 12px; border-radius: var(--radius); background: hsl(var(--secondary)); }
+.tengu dl { display: grid; grid-template-columns: minmax(84px, auto) 1fr; gap: 4px 12px; }
+.tengu dt { color: hsl(var(--muted-foreground)); }
+.tengu .why { padding-left: 16px; list-style: disc; }
+
+.tengu .columns { height: 132px; display: flex; gap: 2px; overflow-x: auto; padding-bottom: 20px; border-bottom: 1px solid hsl(var(--border)); }
+.tengu .columns .bar { position: relative; flex: 1 0 6px; max-width: 28px; height: 100%; padding: 0; display: flex; align-items: flex-end; }
+.tengu .columns .mark { width: 100%; min-height: 0; border-radius: 3px 3px 0 0; }
+.tengu .mark { display: block; background: var(--data); }
+.tengu .bar.dim .mark { opacity: .35; }
+.tengu .bar:hover .mark { background: hsl(var(--primary)); opacity: 1; }
+.tengu .columns b { position: absolute; top: -2px; left: 0; font-size: 11px; font-weight: 600; white-space: nowrap; pointer-events: none; }
+.tengu .columns small { position: absolute; top: calc(100% + 2px); left: 0; font-size: 11px; color: hsl(var(--muted-foreground)); }
+.tengu .rows { display: grid; grid-template-columns: minmax(96px, 40%) 1fr auto; align-items: center; column-gap: 8px; }
+.tengu .rows .name { overflow-wrap: anywhere; }
+.tengu .rows .bar { height: 24px; padding: 0; }
+.tengu .rows .mark { height: 12px; min-width: 1px; border-radius: 0 3px 3px 0; }
+.tengu .rows .value { text-align: right; font-variant-numeric: tabular-nums; }
+
+.tengu .scroll { overflow-x: auto; }
+.tengu table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.tengu :is(th, td) { padding: 4px 8px 4px 0; text-align: left; vertical-align: top; border-bottom: 1px solid hsl(var(--border)); font-weight: 400; }
+.tengu thead th { color: hsl(var(--muted-foreground)); }
+.tengu .good { font-weight: 650; white-space: nowrap; }
+.tengu .poor { color: hsl(var(--muted-foreground)); white-space: nowrap; }
+.tengu .problem { padding: 8px 10px; border: 1px solid hsl(var(--destructive)); border-radius: var(--radius); }
+.tengu .tip { position: fixed; z-index: 50; max-width: 300px; padding: 4px 8px; border-radius: 4px; background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: 12px; pointer-events: none; }
+.tengu [aria-label='Working hours by day'] :is(th, td) { white-space: nowrap; }

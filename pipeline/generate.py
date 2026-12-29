@@ -1,5 +1,6 @@
 """Generate fictional sites, work orders and work logs as JSON."""
 import argparse
+from collections import Counter
 from datetime import date, timedelta
 import json
 from math import cos, pi, radians, sin
@@ -32,7 +33,10 @@ NOTES = {
     "watering": ("Watered the new plants.", "Watered the plants and reset loose guards."),
 }
 STATUS = ("planned", "in_progress", "completed", "cancelled")
-REFERENCE = date(2026, 5, 1)
+# Invented mixing rates, in millilitres per litre. Example only, not application advice.
+INGREDIENTS = {"glyphosate": 5, "triclopyr": 3, "fluroxypyr": 4}
+MARKER_DYE = 2
+PAST_DAYS = 485
 
 
 def in_ring(x, y, ring):
@@ -74,79 +78,119 @@ def point_near(rng, x, y, polygons):
     return x, y
 
 
-def generate_logs(sites, orders, tasks, polygons):
+def generate_logs(sites, orders, tasks, polygons, habits, reference):
     """Daily logs for work that has started. An order in progress has logs for its first task only."""
     rng = random.Random(20261229)
     places = {site[0]: site for site in sites}
-    planned = {}
-    for order_id, _, task, _ in tasks:
-        planned.setdefault(order_id, []).append(TASKS[task][1])
+    planned, visits_so_far = {}, Counter()
+    for order_id, _, task, ingredient in tasks:
+        planned.setdefault(order_id, []).append((TASKS[task][1], ingredient))
     logs = []
-    for order_id, site_id, _, _, scheduled, status, _ in orders:
+    for order in orders:
+        order_id, site_id, scheduled, status = order[0], order[1], order[4], order[5]
         if status not in ("in_progress", "completed"):
             continue
+        habit = habits[site_id]
+        # Effort drifts slowly at each site, up or down, so repeat visits can be compared.
+        effort = habit["effort"] * habit["trend"] ** visits_so_far[site_id]
+        cover = habit["cover"] * habit["trend"] ** (2 * visits_so_far[site_id])
+        visits_so_far[site_id] += 1
         activities = planned[order_id] if status == "completed" else planned[order_id][:1]
         start = date.fromisoformat(scheduled) + timedelta(days=rng.randint(0, 10))
         x, y = places[site_id][3:5]
-        for activity in activities:
+        for activity, ingredient in activities:
             # New plants are watered on several visits. Other work takes a day or two in a row.
             visits, gap = (rng.randint(2, 5), 7) if activity == "watering" else (rng.choices((1, 2, 3), (65, 25, 10))[0], 1)
             point = point_near(rng, x, y, polygons[site_id])
             for visit in range(visits):
                 worked = start + timedelta(days=visit * gap)
-                if worked > REFERENCE:
+                if worked > reference:
                     break
-                people = rng.choices((2, 3, 4, 5), (30, 30, 25, 15))[0]
-                logs.append([order_id, worked.isoformat(), activity, people, people * rng.choice((2, 3, 4, 6, 7.5)),
-                             rng.choice(NOTES[activity]), *point])
+                people = habit["people"]
+                daily = min(7.5, max(1, round(2 * effort * rng.uniform(0.85, 1.15)) / 2))
+                logs.append([order_id, worked.isoformat(), activity, people, people * daily,
+                             rng.choice(NOTES[activity]), *point, ingredient, round(min(cover, 90))])
     logs.sort(key=lambda row: (row[1], row[0], row[2]))
-    return [[f"L{number:05}", *row] for number, row in enumerate(logs, 1)]
+    chemicals, species = [], []
+    for number, row in enumerate(logs, 1):
+        log_id, (order_id, worked, _, _, hours, _, _, _, ingredient, cover) = f"L{number:05}", row
+        species.append([log_id, order_id, cover])
+        if ingredient:
+            mix = max(5, round(hours * rng.uniform(2, 6)))
+            for name, rate in ((ingredient, INGREDIENTS[ingredient]), ("marker dye", MARKER_DYE)):
+                chemicals.append([f"C{len(chemicals) + 1:05}", order_id, log_id, worked, name, mix, rate, "ml"])
+    return [[f"L{number:05}", *row[:8]] for number, row in enumerate(logs, 1)], species, chemicals
 
 
-def generate(public=PUBLIC):
+def generate(public=PUBLIC, reference=None):
+    """The sample follows the calendar: work before the reference date is done, and later work is planned."""
+    reference = reference or date.today()
     rng = random.Random(20251231)
     features = json.loads((public / "councils.geojson").read_text(encoding="utf-8"))["features"]
     councils = sorted(features, key=lambda feature: feature["properties"]["lga_code"])
     weights = [rng.randint(1, 12) ** 2 for _ in councils]
     allocations = councils + rng.choices(councils, weights, k=240 - len(councils))
     rng.shuffle(allocations)
-    sites, polygons = [], {}
+    codes = [row[0] for row in SPECIES]
+    sites, polygons, habits = [], {}, {}
     for number, feature in enumerate(allocations, 1):
+        site_id = f"S{number:04}"
         x, y = point_in_council(rng, feature["geometry"]["coordinates"])
         prefix = rng.choice(("Wattleglass", "Copperfern", "Paperwing", "Silverreed", "Moss Lantern"))
         asset = rng.choice(ASSETS)
         name = f"{prefix} {asset.replace('_', ' ').title()} {number:03}"
-        sites.append([f"S{number:04}", name, asset, x, y, CLIENT])
-        polygons[f"S{number:04}"] = feature["geometry"]["coordinates"]
+        sites.append([site_id, name, asset, x, y, CLIENT])
+        polygons[site_id] = feature["geometry"]["coordinates"]
+        # A weighted draw without repeats: a common task tends to get a higher key.
+        ranked = sorted(TASKS, key=lambda task: rng.random() ** (1 / TASKS[task][0]), reverse=True)
+        habits[site_id] = {
+            "months": rng.choices((1, 2, 3, 6), (10, 30, 40, 20))[0],
+            "species": rng.sample(codes, rng.choices((1, 2, 3), (45, 38, 17))[0]),
+            "tasks": ranked[:rng.choices((1, 2, 3), (37, 43, 20))[0]],
+            "ingredient": rng.choice(tuple(INGREDIENTS)), "people": rng.choices((2, 3, 4, 5), (30, 30, 25, 15))[0],
+            "effort": rng.uniform(3, 7), "trend": rng.uniform(0.86, 1.04), "cover": rng.uniform(15, 60),
+        }
 
-    days = [date(2025, 1, 1) + timedelta(days=offset) for offset in range(730)]
-    season = (6, 4, 4, 3, 2, 1, 1, 2, 5, 8, 9, 8)
-    dates = sorted(rng.choices(days, [season[d.month - 1] for d in days], k=1200))
     descriptions = (
         "Inspect the marked patches beside the access track.",
         "Work around the revegetation plots and check the outer edge.",
         "Follow up regrowth along the lower bank.",
         "Check isolated patches near the western maintenance path.",
     )
+    # Every site has a contract that repeats. Some sites also have reactive work, mostly in spring and summer.
+    due = []
+    for site in sites:
+        gap = habits[site[0]]["months"] * 30
+        offset = rng.randint(1, gap)
+        while offset > -PAST_DAYS:
+            due.append((reference + timedelta(days=offset + rng.randint(-4, 4)), site[0], "planned_maintenance"))
+            offset -= gap
+    days = [reference - timedelta(days=offset) for offset in range(PAST_DAYS)]
+    season = (6, 4, 4, 3, 2, 1, 1, 2, 5, 8, 9, 8)
+    for scheduled in rng.choices(days, [season[day.month - 1] for day in days], k=240):
+        due.append((scheduled, rng.choice(sites)[0], "reactive"))
     orders, species, tasks = [], [], []
-    codes = [row[0] for row in SPECIES]
-    for index, (site, scheduled) in enumerate(zip(sites + rng.choices(sites, k=960), dates), 1):
-        order_id = f"W{index:04}"
-        age = (REFERENCE - scheduled).days
-        shares = (100, 0, 0, 0) if age < 0 else (6, 5, 84, 5) if age > 30 else (25, 44, 26, 5)
+    for index, (scheduled, site_id, order_type) in enumerate(sorted(due), 1):
+        order_id, habit = f"W{index:04}", habits[site_id]
+        age = (reference - scheduled).days
+        shares = (100, 0, 0, 0) if age < 0 else (3, 3, 90, 4) if age > 30 else (25, 44, 26, 5)
         status = rng.choices(STATUS, shares)[0]
-        order_type = rng.choices(("planned_maintenance", "reactive"), (76, 24))[0]
-        orders.append([order_id, site[0], "Cristobal-Eco-Lab", order_type, scheduled.isoformat(),
-                       status, rng.choice(descriptions)])
-        for code in sorted(rng.sample(codes, rng.choices((1, 2, 3), (55, 32, 13))[0])):
+        planned = order_type == "planned_maintenance"
+        chosen = habit["tasks"] if planned else habit["tasks"][:1]
+        orders.append([order_id, site_id, "Cristobal-Eco-Lab", order_type, scheduled.isoformat(), status, rng.choice(descriptions),
+                       f"P{site_id[1:]}" if planned else None, (scheduled + timedelta(days=28)).isoformat(),
+                       round(habit["people"] * habit["effort"] * len(chosen)), habit["months"] if planned else None])
+        for code in sorted(habit["species"] if planned else habit["species"][:1]):
             species.append([order_id, code])
-        # A weighted draw without repeats: a common task tends to get a higher key.
-        ranked = sorted(TASKS, key=lambda task: rng.random() ** (1 / TASKS[task][0]), reverse=True)
-        for task_no, task in enumerate(ranked[:rng.choices((1, 2, 3), (37, 43, 20))[0]], 1):
-            ingredient = "glyphosate" if task in {"spray", "cut_and_paint"} else None
-            tasks.append([order_id, task_no, task, ingredient])
+        for task_no, task in enumerate(chosen, 1):
+            tasks.append([order_id, task_no, task, habit["ingredient"] if task in {"spray", "cut_and_paint"} else None])
+    logs, log_species, chemicals = generate_logs(sites, orders, tasks, polygons, habits, reference)
+    targets = {}
+    for order_id, code in species:
+        targets.setdefault(order_id, []).append(code)
+    log_species = [[log_id, code, cover] for log_id, order_id, cover in log_species for code in targets[order_id]]
     return {"site": sites, "work_order": orders, "work_order_species": species, "work_order_task": tasks,
-            "work_log": generate_logs(sites, orders, tasks, polygons)}
+            "work_log": logs, "work_log_species": log_species, "chemical_use": chemicals}
 
 
 if __name__ == "__main__":

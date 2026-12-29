@@ -1,31 +1,29 @@
 // Single source of page selectors for the Tengu end-to-end tests.
-// Selectors find elements by visible label or ARIA role, as listed in docs/contract.md.
+// Selectors find elements by visible label or ARIA role.
 
 import type { Locator, Page } from '@playwright/test';
 
-export type LayerLabel = 'Council areas' | 'Weed sightings' | 'Work orders' | 'Work logs';
+export type TabLabel = 'Next work' | 'Species' | 'Work' | 'Weather';
 export type FilterLabel = 'Client' | 'Site' | 'Works';
-export type ChartLabel = 'Hours by site' | 'Hours by works' | 'Hours by month';
 
 export class TenguPage {
   constructor(readonly page: Page) {}
 
-  async open(): Promise<void> {
+  async open(tab: TabLabel = 'Next work'): Promise<void> {
     await this.page.goto('/');
-    // Tiles show a dash until the first data arrives.
-    await this.tile('Work logs').filter({ hasText: /\d/ }).waitFor();
+    await this.tab(tab).click();
   }
 
-  sampleDataLabel(): Locator {
+  panel(): Locator {
+    return this.page.getByRole('tabpanel');
+  }
+
+  label(): Locator {
     return this.page.getByText('Sample data', { exact: true });
   }
 
-  map(): Locator {
-    return this.page.getByTitle('Work logs map');
-  }
-
-  layerToggle(label: LayerLabel): Locator {
-    return this.page.getByRole('checkbox', { name: label, exact: true });
+  tab(label: TabLabel): Locator {
+    return this.page.getByRole('tab', { name: label, exact: true });
   }
 
   filter(label: FilterLabel): Locator {
@@ -36,21 +34,24 @@ export class TenguPage {
     return this.page.getByRole('button', { name: 'Clear filters' });
   }
 
-  chart(label: ChartLabel): Locator {
-    return this.page.getByRole('region', { name: label, exact: true });
+  section(label: string | RegExp): Locator {
+    return this.panel().getByRole('region', { name: label });
   }
 
-  bars(label: ChartLabel): Locator {
-    return this.chart(label).getByRole('button');
+  bars(label: string | RegExp): Locator {
+    return this.section(label).locator('button[data-key]');
   }
 
-  tile(label: string): Locator {
-    return this.page.getByLabel('Dashboard').getByRole('region', { name: label, exact: true });
+  items(label: string | RegExp): Locator {
+    return this.section(label).getByRole('listitem').getByRole('button');
+  }
+
+  async tile(label: string): Promise<number> {
+    const text = await this.panel().getByRole('group', { name: label, exact: true }).locator('strong').textContent();
+    return Number((text ?? '').replace(/[^\d.-]/g, ''));
   }
 
   async totals(): Promise<{ logs: number; hours: number; sites: number }> {
-    const read = async (label: string) =>
-      Number(((await this.tile(label).locator('strong').textContent()) ?? '').replaceAll(',', ''));
-    return { logs: await read('Work logs'), hours: await read('Hours'), sites: await read('Sites') };
+    return { logs: await this.tile('Work logs'), hours: await this.tile('Hours'), sites: await this.tile('Sites') };
   }
 }

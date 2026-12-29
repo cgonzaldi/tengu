@@ -26,6 +26,7 @@ GENERIC = {
     "access key": r"\bgh[pousr]_[A-Za-z0-9]{20,}\b|\bAKIA[0-9A-Z]{16}\b|\b(?:sk|pk|xox[baprs])-[A-Za-z0-9-]{16,}\b",
     "private key": r"-----BEGIN [A-Z ]*PRIVATE KEY-----",
     "signed token": r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}",
+    "private record": r"\b(?:WO|ST|PJ|LG|CU)-[0-9a-f]{12}\b|\btengu-data\.json\b",
     "observer field": r'"(?:recordedBy|observer|collector|identifiedBy|userId)"\s*:',
 }
 # Public in this repository: its own name, and council names from the Australian Bureau of Statistics.
@@ -83,6 +84,8 @@ def main():
         for kind, pattern in checks.items():
             for match in pattern.finditer(text):
                 if kind == "private term" and (match.group().lower() in ALLOWED or inside_number(text, match)):
+                    continue
+                if kind == "private record" and name in ("tools/leak_check.py", ".gitignore"):
                     continue
                 if kind == "email address" and match.group().endswith("@anthropic.com") and name == "commit messages":
                     continue

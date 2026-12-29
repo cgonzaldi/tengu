@@ -1,12 +1,13 @@
 // Local mock HTTP server for Tengu on 127.0.0.1:8512.
 // Implements the API shapes, filters, gap calculation, and token checks from docs/contract.md.
-// It serves the real page from web/, with a stand-in for the GeoLibre map.
+// It serves the real Tengu panel from web/plugin/, inside a stand-in for GeoLibre.
 
 import http from 'node:http';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { councils, species, sites, workOrders, workLogs, sightings, STATUSES, OPEN_STATUSES } from './data.mjs';
 import { verifyAuthHeader } from './tokens.mjs';
+import { records, nextWork, nextWorkGeojson, weather, siteDetail } from './panel.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.MOCK_PORT ?? 8512);
@@ -120,7 +121,7 @@ const logRecords = workLogs.map((log) => {
       properties: {
         ...log,
         activity_name: (log.activity[0].toUpperCase() + log.activity.slice(1)).replaceAll('_', ' '),
-        site_id: site.site_id, client: site.client, site_name, asset_type, lga_code, lga_name, month: log.worked_on.slice(0, 7), species: names, operator,
+        site_id: site.site_id, client_id: site.client_id, site_name, asset_type, lga_code, lga_name, month: log.worked_on.slice(0, 7), species: names, operator,
       },
     },
   };
@@ -405,11 +406,10 @@ function handleSummary(filters) {
 
 const file = (path, type) => ({ body: readFileSync(new URL(path, import.meta.url)), type: `${type}; charset=utf-8` });
 const PAGES = {
-  '/': file('../../../web/index.html', 'text/html'),
-  '/tengu/app.js': file('../../../web/app.js', 'text/javascript'),
-  '/tengu/map.js': file('../../../web/map.js', 'text/javascript'),
-  '/tengu/style.css': file('../../../web/style.css', 'text/css'),
-  '/index.html': file('./map.html', 'text/html'),
+  '/': file('./host.html', 'text/html'),
+  '/tengu/theme.css': file('../../../web/theme.css', 'text/css'),
+  '/tengu/plugin/index.js': file('../../../web/plugin/index.js', 'text/javascript'),
+  '/tengu/plugin/style.css': file('../../../web/plugin/style.css', 'text/css'),
 };
 
 const RPC_HANDLERS = {
@@ -418,6 +418,11 @@ const RPC_HANDLERS = {
   work_orders_geojson: handleWorkOrdersGeojson,
   work_logs_geojson: handleWorkLogsGeojson,
   summary: handleSummary,
+  records,
+  next_work: nextWork,
+  next_work_geojson: nextWorkGeojson,
+  weather,
+  site_detail: (filters, params) => siteDetail(params.get('p_site')),
 };
 
 function sendJson(res, status, body) {
@@ -459,7 +464,7 @@ export function createMockServer() {
       if (filters.error) {
         return sendJson(res, 400, { message: filters.error });
       }
-      return sendJson(res, 200, handler(filters));
+      return sendJson(res, 200, handler(filters, url.searchParams));
     }
 
     if (pathname.startsWith('/rpc/')) {
@@ -479,7 +484,7 @@ export function createMockServer() {
       if (filters.error) {
         return sendJson(res, 400, { message: filters.error });
       }
-      return sendJson(res, 200, handler(filters));
+      return sendJson(res, 200, handler(filters, url.searchParams));
     }
 
     if (

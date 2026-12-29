@@ -3,7 +3,7 @@ name: tengu
 services:
   db:
     image: postgis/postgis:17-3.5
-    ports: ["127.0.0.1:5436:5432"]
+    ports: ["127.0.0.1:${TENGU_DB_PORT:-5436}:5432"]
     environment:
       POSTGRES_DB: tengu
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Run tools/init_env.sh first}
@@ -29,14 +29,32 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/tengu
       PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:?Run tools/init_env.sh first}
+      TENGU_DATA: ${TENGU_DATA:-sample}
+      TENGU_LABEL: ${TENGU_LABEL:-}
       WEEDLINKS_API_URL: ${WEEDLINKS_API_URL:-}
       WEEDLINKS_API_TOKEN: ${WEEDLINKS_API_TOKEN:-}
     volumes:
       - web-token:/run/tengu
+      - ${TENGU_COUNCILS:-./data/public/councils.geojson}:/app/data/public/councils.geojson:ro
+
+  # Reads the weather and makes the forecast, every three hours.
+  worker:
+    build:
+      context: .
+      dockerfile: config/worker.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      seed:
+        condition: service_completed_successfully
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/tengu
+      TENGU_WEATHER: ${TENGU_WEATHER:-on}
+      OPEN_METEO_FORECAST_URL: ${OPEN_METEO_FORECAST_URL:-}
+      OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
 
   api:
     image: postgrest/postgrest:v13.0.7
-    ports: ["127.0.0.1:8503:3000"]
+    ports: ["127.0.0.1:${TENGU_API_PORT:-8503}:3000"]
     depends_on:
       db:
         condition: service_healthy
@@ -51,14 +69,14 @@ services:
     image: ghcr.io/opengeos/geolibre:v3.16.0
     environment:
       GEOLIBRE_APP_NAME: Tengu
-      GEOLIBRE_CAPABILITIES: data:add
+      GEOLIBRE_CAPABILITIES: project:edit,data:add,processing:run,export:data
       GEOLIBRE_DISABLE_SIDECAR: "1"
       GEOLIBRE_SHARE_URL: "off"
-      GEOLIBRE_EMBED_ORIGINS: http://127.0.0.1:8502,http://localhost:8502
+      GEOLIBRE_EMBED_ORIGINS: http://127.0.0.1:${TENGU_WEB_PORT:-8502},http://localhost:${TENGU_WEB_PORT:-8502}
 
   web:
     image: nginx:1.29-alpine
-    ports: ["127.0.0.1:8502:80"]
+    ports: ["127.0.0.1:${TENGU_WEB_PORT:-8502}:80"]
     depends_on:
       seed:
         condition: service_completed_successfully

@@ -9,7 +9,7 @@ import jwt
 import psycopg
 from psycopg.rows import dict_row
 
-ROLES = ("tengu_viewer", "tengu_partner")
+ROLES = ("tengu_viewer", "tengu_partner", "tengu_company")
 
 
 def issue(connection, secret, partner, role, days):
@@ -23,6 +23,15 @@ def issue(connection, secret, partner, role, days):
     token = jwt.encode({"role": role, "sub": partner, "jti": str(jti), "iat": issued,
                         "exp": expires}, secret, algorithm="HS256")
     with connection.transaction():
+        if role == "tengu_company":
+            connection.execute("""
+                UPDATE auth.partner_token SET cancelled_at = now()
+                WHERE role = 'tengu_company' AND cancelled_at IS NULL AND expires_at <= now()
+            """)
+            if connection.execute("""
+                SELECT 1 FROM auth.partner_token WHERE role = 'tengu_company' AND cancelled_at IS NULL
+            """).fetchone():
+                raise ValueError("A company token is already active. Cancel it first")
         connection.execute("""
             INSERT INTO auth.partner_token (jti,partner,role,issued_at,expires_at)
             VALUES (%s,%s,%s,%s,%s)
@@ -45,7 +54,10 @@ def main():
         parser.error("Provide a positive number of days and a non-empty partner")
     with psycopg.connect(os.environ["DATABASE_URL"], row_factory=dict_row) as connection:
         if args.command == "issue":
-            result = issue(connection, os.environ["PGRST_JWT_SECRET"], args.partner, args.role, args.days)
+            try:
+                result = issue(connection, os.environ["PGRST_JWT_SECRET"], args.partner, args.role, args.days)
+            except ValueError as error:
+                parser.exit(1, f"{error}\n")
         elif args.command == "list":
             rows = connection.execute("SELECT * FROM auth.partner_token ORDER BY issued_at,jti")
             result = json.dumps(rows.fetchall(), default=str, indent=2)

@@ -2,7 +2,7 @@
 
 This document lists the public datasets and open-source software components used by Tengu, together with each source licence checked directly at its publisher.
 
-For actual downloaded record counts, file checksums, and retrieval dates, refer to `data/public/manifest.json` (`[pending]` on this branch until produced by the data pipeline). Do not estimate counts from this file.
+For actual downloaded record counts, file checksums, and retrieval dates, refer to `data/public/manifest.json`. Do not estimate counts from this file.
 
 ## Public datasets
 
@@ -28,7 +28,7 @@ For actual downloaded record counts, file checksums, and retrieval dates, refer 
 
 ### Invented sample records
 
-Work orders, sites, tasks, work logs, and operator details (`Cristobal-Eco-Lab`) are invented for demonstration and testing. They are not drawn from any real council, water authority, contractor, or field survey.
+Work orders, sites, tasks, chemicals, weed cover, work logs, and operator details (`Cristobal-Eco-Lab`) are invented for demonstration and testing. They are not drawn from any real council, water authority, contractor, or field survey.
 
 ## Open-source software components
 
@@ -37,16 +37,15 @@ Work orders, sites, tasks, work logs, and operator details (`Cristobal-Eco-Lab`)
 | PostgreSQL 17 | Relational database engine | PostgreSQL Licence (permissive, BSD-style) | [PostgreSQL licence](https://www.postgresql.org/about/licence/) |
 | PostGIS | Spatial database extension for PostgreSQL | GNU General Public License v2.0 or later (`GPL-2.0-or-later`) | [PostGIS FAQ — licensing](https://postgis.net/documentation/faq/general/#license) and [PostGIS source repository](https://github.com/postgis/postgis) |
 | PostgREST | HTTP REST API server over PostgreSQL functions | MIT License | [PostgREST LICENSE](https://github.com/PostgREST/postgrest/blob/main/LICENSE) |
-| GeoLibre | Interactive web map workspace (`web` service) | MIT License | [GeoLibre LICENSE](https://github.com/opengeos/GeoLibre/blob/main/LICENSE) |
+| GeoLibre | Interactive web map workspace (`geolibre` service) | MIT License | [GeoLibre LICENSE](https://github.com/opengeos/GeoLibre/blob/main/LICENSE) |
+| scikit-learn, NumPy | Forecast models (`worker` service) | BSD-3-Clause License | [scikit-learn repository](https://github.com/scikit-learn/scikit-learn), [NumPy repository](https://github.com/numpy/numpy) |
 | MapLibre GL JS | WebGL map renderer used by GeoLibre | BSD-3-Clause License | [MapLibre GL JS repository](https://github.com/maplibre/maplibre-gl-js) |
 
 Using PostGIS to store data and serve SQL queries does not place application code under the GPL; the copyleft obligations apply only if PostGIS source code itself is modified and distributed.
 
 ## Basemap
 
-The exact basemap style configured in Tengu's GeoLibre project is `[pending]` until the map page is built.
-
-GeoLibre supports public vector and raster basemaps, including OpenFreeMap:
+Tengu's project opens with the OpenFreeMap Positron style:
 
 - **OpenFreeMap software:** MIT License — [OpenFreeMap repository](https://github.com/hyperknot/openfreemap).
 - **OpenStreetMap underlying map data:** Open Data Commons Open Database License v1.0 (`ODbL`) — [OpenStreetMap copyright](https://www.openstreetmap.org/copyright).
@@ -58,4 +57,9 @@ When a map displays OpenFreeMap tiles, keep the visible map attribution (`© Ope
 
 - The Tengu source code is licensed under the [MIT License](../LICENSE).
 - The Tengu name and logo belong to Shinrinyoku Tech (SYT).
-- Test fixture data under `tests/e2e/mock/data.mjs` is synthetic and contains no public or private survey records.
+- Test fixture data under `tests/e2e/mock/` is synthetic and contains no public or private survey records.
+
+## Weather
+
+Live forecast from [Open-Meteo.com](https://open-meteo.com/), CC BY 4.0. It is read at run time and is not stored in this repository. The free
+service is for non-commercial use.

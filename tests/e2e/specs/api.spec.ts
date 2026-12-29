@@ -769,7 +769,7 @@ test.describe('Browser token leakage check', () => {
 
 test.describe('Work logs', () => {
   const LOG_KEYS = [
-    'activity', 'activity_name', 'asset_type', 'client', 'hours', 'lga_code', 'lga_name', 'log_id', 'month', 'note', 'operator',
+    'activity', 'activity_name', 'asset_type', 'client_id', 'hours', 'lga_code', 'lga_name', 'log_id', 'month', 'note', 'operator',
     'order_id', 'people', 'site_id', 'site_name', 'species', 'worked_on',
   ];
 

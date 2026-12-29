@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<title>Tengu</title>
+<link rel="stylesheet" href="/tengu/theme.css">
+<link rel="stylesheet" href="/tengu/plugin/style.css">
+<style>body { margin: 0; font-family: sans-serif; background: hsl(var(--background)); } #panel { width: 430px; height: 100vh; }</style>
+<div id="panel"></div>
+<script type="module">
+  // Stands in for GeoLibre: the few functions of its plugin API that the panel uses, and a record of what the panel asked for.
+  import plugin from '/tengu/plugin/index.js';
+  const names = { councils: 'Council areas', sightings: 'Weed sightings', orders: 'Work orders', logs: 'Work logs', next: 'Next work' };
+  const host = { layers: Object.keys(names).map((id) => ({ id, name: names[id], visible: ['councils', 'next'].includes(id) })), moves: 0, select: null };
+  window.host = host;
+  plugin.activate({
+    registerRightPanel(panel) { host.panel = panel; return () => {}; },
+    openRightPanel() { host.stop = host.panel.render(document.getElementById('panel')); },
+    closeRightPanel() { host.stop(); },
+    listLayers: () => host.layers,
+    updateGeoJsonLayer(id, data) { host.layers.find((layer) => layer.id === id).features = data.features.length; return true; },
+    setLayerVisibility(id, visible) { host.layers.find((layer) => layer.id === id).visible = visible; },
+    fitBounds() { host.moves += 1; },
+    onSelectionChange(callback) { host.select = (site) => callback({ layerId: 'next', features: [{ properties: { site_id: site } }] }); return () => {}; },
+  });
+</script>
+</html>

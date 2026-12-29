@@ -42,7 +42,7 @@ export default defineConfig({
     },
     {
       name: 'journeys',
-      testMatch: /journeys\.spec\.ts/,
+      testMatch: /(journeys|map)\.spec\.ts/,
       use: {
         browserName: 'chromium',
         viewport: { width: 1920, height: 1080 },
@@ -51,6 +51,7 @@ export default defineConfig({
           size: { width: 1920, height: 1080 },
         },
         launchOptions: {
+          args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'], // the map needs WebGL
           slowMo: process.env.RECORD === '1' ? 150 : 0,
         },
       },

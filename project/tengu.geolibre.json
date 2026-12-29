@@ -64,10 +64,10 @@
         "url": "/api/rpc/sightings_geojson"
       },
       "style": {
-        "fillColor": "#346B7A",
+        "fillColor": "#7A9A6A",
         "fillOpacity": 0.85,
         "circleRadius": 2.5,
-        "strokeColor": "#F4F1EA",
+        "strokeColor": "#1C2A22",
         "strokeWidth": 0.5
       },
       "popup": {
@@ -174,7 +174,7 @@
       "id": "logs",
       "name": "Work logs",
       "type": "geojson",
-      "visible": true,
+      "visible": false,
       "opacity": 1,
       "metadata": {},
       "source": {
@@ -182,10 +182,10 @@
         "url": "/api/rpc/work_logs_geojson"
       },
       "style": {
-        "fillColor": "#D9A441",
+        "fillColor": "#346B7A",
         "fillOpacity": 1,
         "circleRadius": 4.5,
-        "strokeColor": "#1C2A22",
+        "strokeColor": "#F4F1EA",
         "strokeWidth": 1
       },
       "popup": {
@@ -197,7 +197,7 @@
             "label": "Site"
           },
           {
-            "field": "client",
+            "field": "client_id",
             "label": "Client"
           },
           {
@@ -236,11 +236,100 @@
         "update": false,
         "delete": false
       }
+    },
+    {
+      "id": "next",
+      "name": "Next work",
+      "type": "geojson",
+      "visible": true,
+      "opacity": 1,
+      "metadata": {},
+      "source": {
+        "type": "geojson",
+        "url": "/api/rpc/next_work_geojson"
+      },
+      "style": {
+        "fillColor": "#346B7A",
+        "fillOpacity": 1,
+        "circleRadius": 5.5,
+        "strokeColor": "#1C2A22",
+        "strokeWidth": 1,
+        "vectorStyleMode": "categorized",
+        "vectorStyleProperty": "group",
+        "vectorStyleStops": [
+          {
+            "value": "Due or overdue",
+            "color": "#D9A441"
+          },
+          {
+            "value": "Coming",
+            "color": "#346B7A"
+          },
+          {
+            "value": "Check the records",
+            "color": "#F4F1EA"
+          }
+        ]
+      },
+      "popup": {
+        "titleField": "site_name",
+        "showFeatureId": false,
+        "fields": [
+          {
+            "field": "group",
+            "label": "Next work"
+          },
+          {
+            "field": "date_from",
+            "label": "Date from"
+          },
+          {
+            "field": "from_on",
+            "label": "From"
+          },
+          {
+            "field": "to_on",
+            "label": "To"
+          },
+          {
+            "field": "best_day",
+            "label": "Suitable day"
+          },
+          {
+            "field": "species",
+            "label": "Likely species"
+          },
+          {
+            "field": "techniques",
+            "label": "Likely techniques"
+          },
+          {
+            "field": "order_id",
+            "label": "Order"
+          },
+          {
+            "field": "lga_name",
+            "label": "Council"
+          }
+        ]
+      },
+      "capabilities": {
+        "query": true,
+        "create": false,
+        "update": false,
+        "delete": false
+      }
     }
   ],
   "styles": {},
   "interaction": {
     "identify": "all"
   },
-  "metadata": {}
+  "metadata": {},
+  "plugins": {
+    "activePluginIds": [
+      "maplibre-layer-control",
+      "tengu"
+    ]
+  }
 }

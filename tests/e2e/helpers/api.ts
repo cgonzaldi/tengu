@@ -68,7 +68,7 @@ export interface WorkLogProperties {
   hours: number;
   note: string;
   site_id: string;
-  client: string;
+  client_id: string;
   site_name: string;
   asset_type: string;
   lga_code: string;

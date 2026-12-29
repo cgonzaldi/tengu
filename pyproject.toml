@@ -5,6 +5,7 @@ requires-python = ">=3.12"
 dependencies = ["psycopg[binary]>=3.2", "PyJWT>=2.10", "httpx>=0.28"]
 
 [project.optional-dependencies]
+forecast = ["scikit-learn>=1.7"]
 boundaries = ["geopandas>=1.0", "shapely>=2.1"]
 
 [tool.setuptools]
