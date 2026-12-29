@@ -1,7 +1,7 @@
 # Data layer tests
 
 Create a Python 3.12+ virtual environment in the repository and install the project
-with `python -m pip install -e '.[boundaries]'`. Run the local tests with
+with `python -m pip install -e '.[boundaries,forecast]'`. Run the local tests with
 `python -m unittest discover -s tests/data -v`.
 
 For the integration suite, export disposable values for `POSTGRES_PASSWORD`,

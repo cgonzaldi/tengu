@@ -1,0 +1,45 @@
+/* SYT colours for GeoLibre. Only its colour variables change. Values are the hue, saturation and lightness GeoLibre expects. */
+:root:root {
+  --background: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --card: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --popover: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --primary: 150.0 32.9% 27.5%; /* #2F5D46 */
+  --secondary: 44.0 26.3% 88.8%; /* #EAE6DB */
+  --muted: 44.0 26.3% 88.8%; /* #EAE6DB */
+  --accent: 81.8 25.0% 82.7%; /* #D6DEC8 */
+  --destructive: 25.1 29.1% 37.1%; /* #7A5A43 */
+  --border: 41.3 21.6% 85.5%; /* #E2DDD2 */
+  --input: 48.8 8.5% 63.1%; /* #A9A699 */
+  --ring: 192.9 40.2% 34.1%; /* #346B7A */
+  --card-foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --popover-foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --primary-foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --secondary-foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --muted-foreground: 156.0 5.4% 36.1%; /* #57615D: Stone, slightly darker to stay readable on Lichen */
+  --accent-foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --destructive-foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --elev-penumbra: rgb(28 42 34 / .07);
+  --elev-umbra: rgb(28 42 34 / .12);
+}
+:root.dark.dark {
+  --background: 147.3 21.6% 10.0%; /* #141F19 */
+  --foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --card: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --popover: 144.7 19.1% 17.5%; /* #24352B */
+  --primary: 96.9 25.5% 60.0%; /* #93B37F */
+  --secondary: 147.0 18.9% 20.8%; /* #2B3F34 */
+  --muted: 147.0 18.9% 20.8%; /* #2B3F34 */
+  --accent: 145.7 16.8% 24.5%; /* #34493D */
+  --destructive: 23.8 45.3% 72.7%; /* #D9B39A */
+  --border: 147.3 15.7% 27.5%; /* #3B5145 */
+  --input: 143.5 9.7% 46.5%; /* #6B8274 */
+  --ring: 96.9 25.5% 60.0%; /* #93B37F */
+  --card-foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --popover-foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --primary-foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+  --secondary-foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --muted-foreground: 90.0 13.3% 76.5%; /* #C3CBBB */
+  --accent-foreground: 42.0 31.3% 93.7%; /* #F4F1EA */
+  --destructive-foreground: 145.7 20.0% 13.7%; /* #1C2A22 */
+}

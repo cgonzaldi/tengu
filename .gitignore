@@ -10,6 +10,11 @@
 # Data: raw downloads stay local, small processed sources are committed
 data/raw/
 
+# Company data and models never belong here
+tengu-data*.json
+*.joblib
+*.pkl
+
 # Python and Node
 .venv/
 __pycache__/

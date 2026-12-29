@@ -3,6 +3,7 @@
 !integrations
 !tools/issue_token.py
 !config/seed.sh
+!config/worker.sh
 !config/viewer_token.py
 !data/public
 **/__pycache__

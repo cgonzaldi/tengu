@@ -1,11 +1,13 @@
 // Local mock HTTP server for Tengu on 127.0.0.1:8512.
-// Implements the API shapes, filters, gap calculation, token checks, and mock page from docs/contract.md.
+// Implements the API shapes, filters, gap calculation, and token checks from docs/contract.md.
+// It serves the real Tengu panel from web/plugin/, inside a stand-in for GeoLibre.
 
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { councils, species, sites, workOrders, sightings, STATUSES, OPEN_STATUSES } from './data.mjs';
+import { councils, species, sites, workOrders, workLogs, sightings, STATUSES, OPEN_STATUSES } from './data.mjs';
 import { verifyAuthHeader } from './tokens.mjs';
-import { renderMockPage } from './page.mjs';
+import { records, nextWork, nextWorkGeojson, weather, siteDetail } from './panel.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.MOCK_PORT ?? 8512);
@@ -104,6 +106,54 @@ const orderRecords = workOrders.map((o) => {
     },
   };
 });
+
+const orderById = new Map(orderRecords.map((rec) => [rec.raw.order_id, rec]));
+const logRecords = workLogs.map((log) => {
+  const order = orderById.get(log.order_id);
+  const site = siteById.get(order.raw.site_id);
+  const { site_name, asset_type, lga_code, lga_name, species: names, operator } = order.feature.properties;
+  return {
+    raw: log,
+    order,
+    feature: {
+      type: 'Feature',
+      geometry: order.feature.geometry,
+      properties: {
+        ...log,
+        activity_name: (log.activity[0].toUpperCase() + log.activity.slice(1)).replaceAll('_', ' '),
+        site_id: site.site_id, client_id: site.client_id, site_name, asset_type, lga_code, lga_name, month: log.worked_on.slice(0, 7), species: names, operator,
+      },
+    },
+  };
+});
+
+function filterLogs(filters) {
+  if (filters.unknownSpecies || filters.unknownCouncil || filters.reversedDates) return [];
+  return logRecords.filter(({ raw, order }) =>
+    (!filters.pFrom || raw.worked_on >= filters.pFrom) &&
+    (!filters.pTo || raw.worked_on <= filters.pTo) &&
+    (!filters.pSpecies || order.speciesSet.has(filters.pSpecies)) &&
+    (!filters.pCouncil || order.lga_code === filters.pCouncil));
+}
+
+function handleWorkLogsGeojson(filters) {
+  return { type: 'FeatureCollection', features: filterLogs(filters).map((rec) => rec.feature) };
+}
+
+function summariseLogs(filters) {
+  const rows = new Map();
+  let hours = 0;
+  const matched = filterLogs(filters);
+  for (const { raw } of matched) {
+    const row = rows.get(raw.activity) ?? { activity: raw.activity, logs: 0, hours: 0 };
+    row.logs += 1;
+    row.hours += raw.hours;
+    hours += raw.hours;
+    rows.set(raw.activity, row);
+  }
+  const byActivity = [...rows.values()].sort((a, b) => b.hours - a.hours || a.activity.localeCompare(b.activity));
+  return { logs: matched.length, hours, by_activity: byActivity };
+}
 
 function parseFilters(searchParams) {
   const pFrom = searchParams.get('p_from') || null;
@@ -350,14 +400,29 @@ function handleSummary(filters) {
     by_status: byStatus,
     by_species: bySpecies,
     by_council: byCouncil,
+    work_logs: summariseLogs(filters),
   };
 }
+
+const file = (path, type) => ({ body: readFileSync(new URL(path, import.meta.url)), type: `${type}; charset=utf-8` });
+const PAGES = {
+  '/': file('./host.html', 'text/html'),
+  '/tengu/theme.css': file('../../../web/theme.css', 'text/css'),
+  '/tengu/plugin/index.js': file('../../../web/plugin/index.js', 'text/javascript'),
+  '/tengu/plugin/style.css': file('../../../web/plugin/style.css', 'text/css'),
+};
 
 const RPC_HANDLERS = {
   councils_geojson: handleCouncilsGeojson,
   sightings_geojson: handleSightingsGeojson,
   work_orders_geojson: handleWorkOrdersGeojson,
+  work_logs_geojson: handleWorkLogsGeojson,
   summary: handleSummary,
+  records,
+  next_work: nextWork,
+  next_work_geojson: nextWorkGeojson,
+  weather,
+  site_detail: (filters, params) => siteDetail(params.get('p_site')),
 };
 
 function sendJson(res, status, body) {
@@ -374,16 +439,15 @@ export function createMockServer() {
     const pathname = url.pathname;
     const method = req.method ?? 'GET';
 
-    if (pathname === '/' || pathname === '/index.html') {
+    if (PAGES[pathname]) {
       if (method !== 'GET' && method !== 'HEAD') {
         return sendJson(res, 405, { message: 'Method not allowed' });
       }
-      const html = renderMockPage();
       res.writeHead(200, {
-        'Content-Type': 'text/html; charset=utf-8',
+        'Content-Type': PAGES[pathname].type,
         'Cache-Control': 'no-store',
       });
-      res.end(method === 'HEAD' ? undefined : html);
+      res.end(method === 'HEAD' ? undefined : PAGES[pathname].body);
       return;
     }
 
@@ -400,7 +464,7 @@ export function createMockServer() {
       if (filters.error) {
         return sendJson(res, 400, { message: filters.error });
       }
-      return sendJson(res, 200, handler(filters));
+      return sendJson(res, 200, handler(filters, url.searchParams));
     }
 
     if (pathname.startsWith('/rpc/')) {
@@ -420,7 +484,7 @@ export function createMockServer() {
       if (filters.error) {
         return sendJson(res, 400, { message: filters.error });
       }
-      return sendJson(res, 200, handler(filters));
+      return sendJson(res, 200, handler(filters, url.searchParams));
     }
 
     if (
@@ -430,6 +494,7 @@ export function createMockServer() {
       pathname === '/sighting' ||
       pathname === '/site' ||
       pathname === '/work_order' ||
+      pathname === '/work_log' ||
       pathname === '/partner_token' ||
       pathname.startsWith('/geo.') ||
       pathname.startsWith('/auth.')

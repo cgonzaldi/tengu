@@ -1,0 +1,9 @@
+{
+  "id": "tengu",
+  "name": "Tengu",
+  "version": "0.2.0",
+  "entry": "index.js",
+  "style": "style.css",
+  "pluginApiVersion": "^1.0.0",
+  "description": "Species, work, chemicals and next work for each site"
+}
