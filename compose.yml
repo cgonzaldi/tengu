@@ -29,6 +29,7 @@ services:
     environment:
       DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/tengu
       PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:?Run tools/init_env.sh first}
+      TENGU_MODE: ${TENGU_MODE:-server}
       TENGU_DATA: ${TENGU_DATA:-sample}
       TENGU_LABEL: ${TENGU_LABEL:-}
       WEEDLINKS_API_URL: ${WEEDLINKS_API_URL:-}
@@ -69,10 +70,10 @@ services:
     image: ghcr.io/opengeos/geolibre:v3.16.0
     environment:
       GEOLIBRE_APP_NAME: Tengu
-      GEOLIBRE_CAPABILITIES: project:edit,data:add,processing:run,export:data
+      GEOLIBRE_CAPABILITIES: ${TENGU_CAPABILITIES:-project:edit,data:add,processing:run,export:data}
       GEOLIBRE_DISABLE_SIDECAR: "1"
       GEOLIBRE_SHARE_URL: "off"
-      GEOLIBRE_EMBED_ORIGINS: http://127.0.0.1:${TENGU_WEB_PORT:-8502},http://localhost:${TENGU_WEB_PORT:-8502}
+      GEOLIBRE_EMBED_ORIGINS: ${TENGU_EMBED_ORIGINS:-http://127.0.0.1:${TENGU_WEB_PORT:-8502},http://localhost:${TENGU_WEB_PORT:-8502}}
 
   web:
     image: nginx:1.29-alpine

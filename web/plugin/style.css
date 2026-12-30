@@ -75,3 +75,8 @@
 .tengu .problem { padding: 8px 10px; border: 1px solid hsl(var(--destructive)); border-radius: var(--radius); }
 .tengu .tip { position: fixed; z-index: 50; max-width: 300px; padding: 4px 8px; border-radius: 4px; background: hsl(var(--foreground)); color: hsl(var(--background)); font-size: 12px; pointer-events: none; }
 .tengu [aria-label='Working hours by day'] :is(th, td) { white-space: nowrap; }
+
+.tengu .demo-guide { font-size: 12px; font-weight: 400; }
+.tengu .demo-guide summary { cursor: pointer; }
+.tengu .demo-guide button { display: block; margin-top: 5px; }
+.tengu .demo-guide a { display: inline-block; margin: 6px 14px 0 0; text-decoration: underline; }
