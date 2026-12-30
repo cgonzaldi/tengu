@@ -1,5 +1,9 @@
 # Tengu
 
+[Public demo deployment guide](docs/static-demo.md) · Planned address [demo.shinrinyoku.tech](https://demo.shinrinyoku.tech)
+
+The optional static edition uses invented records, public map layers and simulated weather. Follow the deployment guide to build it without exposing a company API.
+
 Tengu is an open-source map platform by Shinrinyoku Tech (SYT) for environmental companies. It answers four questions from the records a company already keeps: which weeds are where, what was done about them, whether the land is changing, and what comes next.
 
 It runs inside [GeoLibre](https://github.com/opengeos/GeoLibre), an open-source map workspace, on PostGIS. Its API needs a token for every call.

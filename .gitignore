@@ -26,3 +26,7 @@ node_modules/
 # Test output
 test-results/
 playwright-report/
+
+# Static demo build
+dist/
+.wrangler/

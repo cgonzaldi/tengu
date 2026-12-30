@@ -39,9 +39,14 @@ function h(tag, props = {}, ...children) {
   return node;
 }
 
+const demo = globalThis.TENGU_DEMO;
 async function get(name, params = {}) {
   const query = new URLSearchParams(params);
-  const response = await fetch(`/api/rpc/${name}${query.size ? `?${query}` : ''}`);
+  const url = demo
+    ? (name === 'site_detail' ? demo.sites[params.p_site] : demo.files[name])
+    : `/api/rpc/${name}${query.size ? `?${query}` : ''}`;
+  if (!url) throw new Error('Missing snapshot entry for ' + name);
+  const response = await fetch(url);
   if (!response.ok) throw new Error(`${name}: ${response.status}`);
   return response.json();
 }
@@ -80,6 +85,19 @@ function createPanel(app, root) {
     const chemicals = records.chemicals.map((use) => ({ ...use, order: orders.get(use.order_id), site: orders.get(use.order_id).site }));
     data = { ...records, sites, orders: [...orders.values()], logs, chemicals, next, weather, months: monthsBetween(logs.map((log) => log.month)) };
     view.label.textContent = records.label;
+    if (demo) {
+      const guide = h('details', { class: 'demo-guide' },
+        h('summary', {}, 'Explore the demo'),
+        ...[['species', 'Explore weed distribution'], ['work', 'Compare field hours'], ['next', 'Plan upcoming visits']]
+          .map(([key, title]) => h('button', { type: 'button', class: 'link', onclick: () => {
+            guide.open = false;
+            clear();
+            openTab(key);
+          } }, title)),
+        h('a', { href: 'https://github.com/cgonzaldi/tengu', target: '_blank', rel: 'noopener' }, 'GitHub'),
+        h('a', { href: '/credits.txt', target: '_blank', rel: 'noopener' }, 'Data and licences'));
+      view.label.replaceChildren('Sample data · ' + demo.date + ' · Simulated weather', guide);
+    }
   }
 
   function monthsBetween(seen) {
@@ -484,6 +502,7 @@ function createPanel(app, root) {
 
   // ---------------------------------------------------------------- weather
   function credit() {
+    if (demo) return quiet('Illustrative forecast and simulated weather. Do not use for field decisions.');
     const { text, url, licence, saved_at: saved } = data.weather.credit;
     const age = saved ? `Last update ${new Date(saved).toLocaleString('en-AU', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}.` : 'No weather has been saved yet.';
     return quiet(h('a', { href: url, target: '_blank', rel: 'noopener' }, text), ` (${licence}). ${age}`);
