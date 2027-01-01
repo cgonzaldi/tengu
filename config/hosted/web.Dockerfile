@@ -1,5 +1,5 @@
 # GeoLibre's page and the Tengu panel as static files, served by one small web server.
-FROM ghcr.io/opengeos/geolibre:v3.16.0@sha256:06b49adcffebc44f4d3c2f86d8d56d6c16ce7d454c1b0f58cba63bd3b1624246 AS map
+FROM ghcr.io/opengeos/geolibre:v3.17.0@sha256:adc0f0d45b14485953b26566dbbc336e34e0c65637bebdf925f3ce5c8dd3beef AS map
 ENV GEOLIBRE_APP_NAME=Tengu GEOLIBRE_CAPABILITIES=project:edit,export:data GEOLIBRE_DISABLE_SIDECAR=1 GEOLIBRE_SHARE_URL=off
 COPY config/hosted/prepare_map.py /opt/hosted/prepare_map.py
 # GeoLibre writes its settings files when it starts, so start it once and stop it when they are ready.
