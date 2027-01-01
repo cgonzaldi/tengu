@@ -56,7 +56,7 @@ services:
       OPEN_METEO_API_KEY: ${OPEN_METEO_API_KEY:-}
 
   api:
-    image: postgrest/postgrest:v13.0.7@sha256:0a46780309a604cdc8b56c776c6e5e15788ce58174d709e40459ab5a2d44d228
+    image: postgrest/postgrest:v16.8@sha256:ffef8afee67c1496cf617f21720073295ea5cf8809e8b9b9c1adbb58853f68fe
     ports: ["127.0.0.1:${TENGU_API_PORT:-8503}:3000"]
     depends_on:
       db:
