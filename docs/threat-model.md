@@ -1,0 +1,51 @@
+# Threat model
+
+This covers the public code and the planned hosted trial: a landing page, and a shared Tengu with invented data that approved people use for
+14 days after signing in. Review it when the design changes. It names no servers or addresses on purpose.
+
+## What we protect
+
+| What | Why |
+|---|---|
+| The network and other services around the trial server | The most serious loss. A public service must not become a way in |
+| The sign-in service | Other products use it too |
+| Names, work emails and companies of trial users | Personal information |
+| Passwords, signing keys and tokens | They open everything else |
+| The code, images and releases | People run them on their own computers |
+| The sample data | It must stay invented. Real company records never enter the trial |
+
+## Who can reach what
+
+| Person or service | Can reach | Cannot reach |
+|---|---|---|
+| Anyone | The landing page, the trial request form, the sign-in page, the public code | The map page and its API |
+| Approved trial user | The map page and its read-only functions | Import, tokens, database, other users' details |
+| Expired trial user | The sign-in page | Everything a trial user can reach |
+| Contributor | Pull requests | Secrets, releases, `main` without checks |
+| The trial server | The sign-in service's public address, its tunnel, image and system updates | Every other server and network |
+
+## Risks and controls
+
+"Ready" means it is in this repository. "Before launch" means the trial does not open without it.
+
+| Risk | Control | State |
+|---|---|---|
+| A secret is committed | Push protection, secret scan and leak check on each pull request | Ready |
+| A dependency or image has a known vulnerability | Locked versions with hashes, images pinned by digest, weekly updates, scans that block a merge | Ready for `seed` and `worker`. Before launch for the others |
+| A build action or published image is changed by someone else | Actions pinned to a commit, read-only workflow permissions. Signed build records for images | Actions ready. Images before launch |
+| A visitor reads the API without signing in | Sign-in in front of every path. No published ports | Before launch |
+| A trial user writes or reads more than allowed | The gateway passes on read-only functions only. The database checks the token, role and expiry again on each call | Ready |
+| One visitor slows the service for everyone | Rate limits, a short cache, and memory and process limits | Before launch |
+| A container is taken over | No root, read-only files, no extra capabilities, a database network with no way out, and a server network closed to everything else | `seed` and `worker` images run without root. The rest before launch |
+| Someone guesses a password | Limits on failed sign-ins, verified email, no open registration | Before launch |
+| Robots fill in the request form | A challenge on the form, and a person approves each request | Before launch |
+| A trial does not end | An hourly job closes expired accounts and their sessions | Before launch |
+| A script from another site runs in the page | Content Security Policy and other headers | Before launch |
+| We do not notice an attack or an outage | Uptime check, alerts on failed sign-ins, logs kept for 30 days without tokens | Before launch |
+| We cannot stop an attack quickly | A tested runbook that closes public access within five minutes | Before launch |
+
+## Accepted for now
+
+- The local `compose.yml` keeps the database image on its current version, so existing data keeps working. That image has known
+  vulnerabilities in system packages. Every port is limited to `127.0.0.1`. The hosted trial uses its own patched image.
+- In the local `compose.yml`, `seed` still runs as root, so that volumes from earlier versions keep working.

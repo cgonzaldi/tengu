@@ -1,0 +1,35 @@
+# Builds the static edition and keeps it for seven days. It publishes nothing.
+name: Static build
+on: workflow_dispatch
+permissions:
+  contents: read
+concurrency:
+  group: static-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: bash demo/build.sh
+      - name: Run browser tests against the static directory
+        run: |
+          npm ci --prefix tests/e2e
+          (cd tests/e2e && npx playwright install --with-deps chromium)
+          npx --yes http-server@14.1.1 dist -a 127.0.0.1 -p 8788 -c-1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          curl --retry 20 --retry-delay 2 --retry-all-errors -fsS http://127.0.0.1:8788/ -o /dev/null
+          node tests/e2e/demo-smoke.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tengu-static
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error

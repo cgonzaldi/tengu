@@ -1,9 +1,5 @@
 # Tengu
 
-[Public demo deployment guide](docs/static-demo.md) · Planned address [demo.shinrinyoku.tech](https://demo.shinrinyoku.tech)
-
-The optional static edition uses invented records, public map layers and simulated weather. Follow the deployment guide to build it without exposing a company API.
-
 Tengu is an open-source map platform by Shinrinyoku Tech (SYT) for environmental companies. It answers four questions from the records a company already keeps: which weeds are where, what was done about them, whether the land is changing, and what comes next.
 
 It runs inside [GeoLibre](https://github.com/opengeos/GeoLibre), an open-source map workspace, on PostGIS. Its API needs a token for every call.
@@ -91,6 +87,8 @@ docker compose up -d --build --force-recreate
 ```
 
 Secrets live in `.env` only and are never committed to git.
+
+A static edition with invented data can also be built: see [docs/static-demo.md](docs/static-demo.md).
 
 ## Using your own company's data
 
@@ -241,6 +239,10 @@ Database, import and forecast tests are in `tests/data/`. See [tests/data/README
 ### Browser system packages
 
 Playwright uses Chromium. If Chromium reports missing shared system libraries on Linux, install them with your distribution package manager (for example via `npx playwright install-deps chromium` run by an administrator).
+
+## Security
+
+Report a problem in private: see [SECURITY.md](SECURITY.md). What is protected and how is in [docs/threat-model.md](docs/threat-model.md).
 
 ## Licence
 
