@@ -30,11 +30,12 @@ This covers the public code and the planned hosted trial: a landing page, and a 
 
 | Risk | Control | State |
 |---|---|---|
-| A secret is committed | Push protection, secret scan and leak check on each pull request | Ready |
+| A secret is committed | Push protection, secret scan and leak check on each pull request. The check against private terms runs on the author's computer before a push | Ready |
 | A dependency or image has a known vulnerability | Locked versions with hashes, images pinned by digest, weekly updates, scans that block a merge | Ready for `seed` and `worker`. Before launch for the others |
 | A build action or published image is changed by someone else | Actions pinned to a commit, read-only workflow permissions. Signed build records for images | Actions ready. Images before launch |
 | A visitor reads the API without signing in | Sign-in in front of every path. No published ports | Before launch |
-| A trial user writes or reads more than allowed | The gateway passes on read-only functions only. The database checks the token, role and expiry again on each call | Ready |
+| A trial user writes, or reaches the import | The gateway passes on read-only functions only. The database checks the token, role and expiry again on each call | Ready |
+| A person without a current trial reads the data | All visitors share one gateway token, so the database cannot tell people apart. The sign-in layer checks each person and their end date | Before launch |
 | One visitor slows the service for everyone | Rate limits, a short cache, and memory and process limits | Before launch |
 | A container is taken over | No root, read-only files, no extra capabilities, a database network with no way out, and a server network closed to everything else | `seed` and `worker` images run without root. The rest before launch |
 | Someone guesses a password | Limits on failed sign-ins, verified email, no open registration | Before launch |

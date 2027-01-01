@@ -51,6 +51,37 @@ jobs:
       - run: npx playwright install --with-deps chromium
         working-directory: tests/e2e
       - run: npm test --prefix tests/e2e
+  stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      BASE_URL: http://127.0.0.1:8502
+      API_URL: http://127.0.0.1:8503
+      TENGU_WEATHER: 'off'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Start Tengu as a new user would
+        run: |
+          sh tools/init_env.sh
+          docker compose up -d --build --quiet-pull
+          for _ in $(seq 60); do
+            curl -fsS "$BASE_URL/api/rpc/next_work" 2>/dev/null | grep -q '"site_id"' && exit 0
+            sleep 3
+          done
+          docker compose ps -a
+          docker compose logs --tail 30
+          exit 1
+      - run: npm ci --prefix tests/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      # The weather test needs a live weather service, so it runs on the mock only.
+      - run: npx playwright test --project=journeys --grep-invert '[Ww]eather'
+        working-directory: tests/e2e
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -74,7 +105,7 @@ jobs:
       - name: The images must not run as root
         run: |
           for image in seed worker; do
-            [ "$(docker run --rm --entrypoint id "tengu-$image:ci" -u)" != 0 ]
+            [ "$(docker run --rm --entrypoint id "tengu-$image:ci" -u)" = 10001 ]
           done
       - name: High and critical findings that have a fix block the merge
         run: |
@@ -83,6 +114,21 @@ jobs:
               image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "tengu-$image:ci"
           done
       - run: docker run --rm -v trivy:/root/.cache -v "$PWD:/repo:ro" "$TRIVY" config --severity HIGH,CRITICAL --exit-code 1 /repo
+  # For information: these images are made by others, so a finding here cannot block a pull request.
+  other-images:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Scan the images made by others
+        run: |
+          sh tools/init_env.sh
+          for image in $(docker compose config --images | grep '@sha256:'); do
+            docker run --rm -v trivy:/root/.cache "$TRIVY" image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed "$image"
+          done
   dependencies:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
