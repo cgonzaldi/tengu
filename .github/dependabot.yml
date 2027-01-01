@@ -29,6 +29,7 @@ updates:
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     ignore:
-      # A new major PostgreSQL version cannot open a database made by the old one.
+      # People keep their data in this database, so a new version needs a tested way to move it.
       - dependency-name: postgis/postgis
+      - dependency-name: postgrest/postgrest
         update-types: ['version-update:semver-major']

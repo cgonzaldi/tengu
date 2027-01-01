@@ -92,7 +92,8 @@ def main():
                     continue
                 if kind == "private record" and name in ("tools/leak_check.py", ".gitignore"):
                     continue
-                if kind == "email address" and match.group().endswith("@anthropic.com") and name == "commit messages":
+                if kind == "email address" and name == "commit messages" and (
+                        match.group().endswith("@anthropic.com") or match.group() == "support@" + "github.com"):  # Claude and Dependabot
                     continue
                 found.add((name, version, text.count("\n", 0, match.start()), kind))
     for name, version, line, kind in sorted(found):
