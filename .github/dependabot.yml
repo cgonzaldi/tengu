@@ -1,0 +1,30 @@
+# New releases wait a week, so a bad release has time to be found. Security updates do not wait.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { actions: { patterns: ['*'] } }
+  - package-ecosystem: npm
+    directory: /tests/e2e
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { browser-tests: { patterns: ['*'] } }
+  - package-ecosystem: uv
+    directory: /config/requirements
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups: { python: { patterns: ['*'] } }
+  - package-ecosystem: docker
+    directory: /config
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: docker-compose
+    directories: [/, /tests/data]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # A new major PostgreSQL version cannot open a database made by the old one.
+      - dependency-name: postgis/postgis
+        update-types: ['version-update:semver-major']

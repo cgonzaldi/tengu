@@ -17,3 +17,11 @@ docker compose -f tests/data/compose.test.yml down -v
 ```
 
 The suite loads sample data and creates test token metadata in the dedicated database.
+
+## Locked versions
+
+The images and the GitHub checks install exact versions with hashes from `config/requirements/*.txt`. After changing an `.in` file there, run this for it:
+
+```sh
+uv pip compile --universal --python-version 3.14 --generate-hashes seed.in -o seed.txt
+```

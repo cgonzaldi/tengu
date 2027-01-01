@@ -2,6 +2,7 @@
 !pipeline
 !integrations
 !tools/issue_token.py
+!config/requirements/*.txt
 !config/seed.sh
 !config/worker.sh
 !config/viewer_token.py

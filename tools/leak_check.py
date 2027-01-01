@@ -9,6 +9,9 @@ are never published:
   .leak-terms                          terms for this project
 
 Each holds one regular expression per line, and # starts a comment. If a list is missing the check fails.
+With --public-only it skips the private lists, so it can run in GitHub Actions. That does not replace the full check
+before a push.
+
 Exit code: 0 clean, 1 something found, 2 could not check.
 """
 import os
@@ -69,11 +72,13 @@ def inside_number(text, match):
 
 
 def main():
-    terms = private_terms()
-    if not terms:
+    public_only = "--public-only" in sys.argv[1:]
+    terms = [] if public_only else private_terms()
+    if not terms and not public_only:
         return 2
     checks = {kind: re.compile(pattern) for kind, pattern in GENERIC.items()}
-    checks["private term"] = re.compile("|".join(f"(?:{term})" for term in terms), re.I)
+    if terms:
+        checks["private term"] = re.compile("|".join(f"(?:{term})" for term in terms), re.I)
     found = set()
     unchecked = set()
     for name, version, raw in sources():
