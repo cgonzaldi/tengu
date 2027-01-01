@@ -69,7 +69,7 @@ services:
 
   # The map engine. Reached only through the web gateway.
   geolibre:
-    image: ghcr.io/opengeos/geolibre:v3.16.0@sha256:06b49adcffebc44f4d3c2f86d8d56d6c16ce7d454c1b0f58cba63bd3b1624246
+    image: ghcr.io/opengeos/geolibre:v3.17.0@sha256:adc0f0d45b14485953b26566dbbc336e34e0c65637bebdf925f3ce5c8dd3beef
     environment:
       GEOLIBRE_APP_NAME: Tengu
       GEOLIBRE_CAPABILITIES: ${TENGU_CAPABILITIES:-project:edit,data:add,processing:run,export:data}
