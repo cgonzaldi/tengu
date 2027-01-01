@@ -4,6 +4,7 @@ COPY config/requirements/worker.txt requirements.txt
 RUN pip install --no-cache-dir --require-hashes -r requirements.txt && pip uninstall -y -q --root-user-action=ignore pip \
     && useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin tengu
 COPY pipeline pipeline
+COPY data/public data/public
 COPY config/worker.sh ./
 USER tengu
 CMD ["sh", "worker.sh"]

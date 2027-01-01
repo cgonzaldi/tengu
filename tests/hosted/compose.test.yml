@@ -1,0 +1,4 @@
+# For tests only: opens the page on this computer without a sign-in gateway.
+services:
+  web:
+    ports: ['127.0.0.1:18702:8080']

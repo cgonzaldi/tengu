@@ -24,15 +24,8 @@ BEGIN
     RAISE EXCEPTION 'Demo export requires a fresh sample';
   END IF;
 END $$;
-INSERT INTO geo.weather_hour(lga_code,starts_at,temperature_c,rain_mm,rain_chance,wind_kmh,gust_kmh)
-SELECT lga_code, stamp AT TIME ZONE 'Australia/Melbourne',
-       17 + 6 * sin((extract(hour FROM stamp)-9)*pi()/12),
-       CASE WHEN n%7=2 THEN 1 ELSE 0 END, CASE WHEN n%7=2 THEN 85 ELSE 10 END,
-       4+n%12, 9+n%18
-FROM geo.lga CROSS JOIN generate_series(0,335) AS h(n)
-CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'Australia/Melbourne')::date + n*interval '1 hour' AS stamp) s
-ON CONFLICT DO NOTHING;
 SQL
+dc run --rm --no-deps worker python -m pipeline.simulated_weather
 dc run --rm --no-deps worker python -m pipeline.forecast
 curl -fsS --retry 12 --retry-all-errors --retry-delay 2 http://127.0.0.1:18502/api/rpc/records -o /dev/null
 mkdir dist
