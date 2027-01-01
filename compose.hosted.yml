@@ -1,0 +1,107 @@
+# The hosted sample: invented data only, read-only, for many visitors. To run Tengu on your own computer, use compose.yml.
+# It opens no port. Put a sign-in gateway on the "front" network, in front of web:8080. Never publish web:8080 itself.
+name: tengu-hosted
+
+x-limits: &limits
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pids_limit: 100
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+services:
+  db:
+    <<: *limits
+    image: ${TENGU_DB_IMAGE:-tengu-db:ci}
+    build: { context: ., dockerfile: config/hosted/db.Dockerfile }
+    mem_limit: 768m
+    shm_size: 128m
+    tmpfs: [/tmp, '/var/run/postgresql:uid=70,gid=70']
+    networks: [data]
+    environment:
+      POSTGRES_DB: tengu
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      AUTHENTICATOR_PASSWORD: ${AUTHENTICATOR_PASSWORD:?}
+    volumes: [db:/var/lib/postgresql/data]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -h 127.0.0.1 -U postgres -d tengu]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  # Loads the sample and prepares the page's token, then exits.
+  seed:
+    <<: *limits
+    restart: 'no'
+    image: ${TENGU_SEED_IMAGE:-tengu-seed:ci}
+    build: { context: ., dockerfile: config/seed.Dockerfile }
+    mem_limit: 512m
+    tmpfs: [/tmp]
+    networks: [data]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/tengu
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET:?}
+      TENGU_MODE: static
+      TENGU_DATA: sample
+      WEEDLINKS_API_URL: ''
+      WEEDLINKS_API_TOKEN: ''
+    volumes: [web-token:/run/tengu]
+
+  worker:
+    <<: *limits
+    image: ${TENGU_WORKER_IMAGE:-tengu-worker:ci}
+    build: { context: ., dockerfile: config/worker.Dockerfile }
+    mem_limit: 768m
+    tmpfs: [/tmp]
+    networks: [data]
+    depends_on: { seed: { condition: service_completed_successfully } }
+    environment:
+      DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@db:5432/tengu
+      TENGU_MODE: static
+      TENGU_WEATHER: simulated
+      TENGU_RELOAD_DAYS: '7'
+
+  api:
+    <<: *limits
+    image: postgrest/postgrest:v13.0.7@sha256:0a46780309a604cdc8b56c776c6e5e15788ce58174d709e40459ab5a2d44d228
+    user: '10001:10001'
+    mem_limit: 256m
+    networks: [data]
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      PGRST_DB_URI: postgresql://authenticator:${AUTHENTICATOR_PASSWORD}@db:5432/tengu
+      PGRST_DB_SCHEMAS: api
+      PGRST_DB_PRE_REQUEST: auth.check_token
+      PGRST_JWT_SECRET: ${PGRST_JWT_SECRET}
+
+  web:
+    <<: *limits
+    image: ${TENGU_WEB_IMAGE:-tengu-web:ci}
+    build: { context: ., dockerfile: config/hosted/web.Dockerfile }
+    mem_limit: 256m
+    tmpfs: ['/tmp:uid=10001,gid=10001,size=96m']
+    networks: [data, front]
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      api: { condition: service_started }
+    volumes: [web-token:/run/tengu:ro]
+    healthcheck:
+      # Through the API, so a dead database or an expired token shows as unhealthy.
+      test: [CMD-SHELL, wget -q -O /dev/null 'http://127.0.0.1:8080/api/rpc/weather']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+networks:
+  # No way out to the internet or the server's network.
+  data: { internal: true }
+  front: {}
+
+volumes:
+  db:
+  web-token:

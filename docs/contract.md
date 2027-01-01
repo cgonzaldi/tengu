@@ -190,7 +190,7 @@ no location and `may_have_ended`. `group` is `Due or overdue`, `Coming` or `Chec
 `chemical_notice`. Records with no location are included, so its totals are complete. An order's `mix_l` adds the largest
 ingredient of each day. Records do not number the tanks, so a day with several different tanks is counted low.
 
-Anything that shows weather must show the credit with its link, and `limits_note` with any suitable day.
+Anything that shows weather must show the credit with its link when it has one (simulated weather has none), and `limits_note` with any suitable day.
 
 Anything that shows chemicals must show `notice` with them. In `records` it is called `chemical_notice`.
 

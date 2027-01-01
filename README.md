@@ -76,17 +76,22 @@ Prerequisite: Docker with Compose.
 
 If a container does not start again after a stop on Docker Desktop (`error mounting ... no such file or directory`), run `docker compose up -d --force-recreate`. The data is kept.
 
-To move a database made by version 0.1.0 to this version and keep its tokens, run this once:
+To move a database made by version 0.1.0 to this version and keep its tokens, run this once. From version 0.2.0, run only the `008` line and
+the last one:
 
 ```sh
 docker compose exec -T db psql -U postgres -d tengu -v ON_ERROR_STOP=1 < db/004_work_logs.sql
 docker compose exec -T db psql -U postgres -d tengu -v ON_ERROR_STOP=1 < db/005_decisions.sql
 docker compose exec -T db psql -U postgres -d tengu -v ON_ERROR_STOP=1 < db/006_forecast.sql
 docker compose exec -T db psql -U postgres -d tengu -v ON_ERROR_STOP=1 < db/007_panel.sql
+docker compose exec -T db psql -U postgres -d tengu -v ON_ERROR_STOP=1 < db/008_simulated_weather.sql
 docker compose up -d --build --force-recreate
 ```
 
 Secrets live in `.env` only and are never committed to git.
+
+`compose.hosted.yml` runs the invented sample for many visitors behind a sign-in gateway. It is how SYT hosts the trial, and it is not needed
+on your own computer.
 
 A static edition with invented data can also be built: see [docs/static-demo.md](docs/static-demo.md).
 

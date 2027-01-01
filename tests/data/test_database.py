@@ -11,6 +11,7 @@ import psycopg
 from pipeline.generate import generate
 from pipeline.forecast import save as save_forecast
 from pipeline.load import load, prepare_company
+from pipeline.simulated_weather import save as save_simulated
 from tools.issue_token import issue
 
 TABLES = (
@@ -388,6 +389,16 @@ class NextWorkTests(CompanyTests):
         self.assertFalse(any(day["work"]["chemical_spray"]["enough"] for day in days["days"]))
         self.assertTrue(days["days"][1]["work"]["any"]["enough"])
         self.assertEqual(days["credit"]["text"], "Weather data by Open-Meteo.com")
+
+    def test_simulated_weather_is_for_the_sample_only(self):
+        with self.assertRaises(SystemExit):
+            save_simulated(self.db)
+        empty(self.db)
+        load(self.db, generated=SAMPLE)
+        self.assertEqual(save_simulated(self.db), 336 * self.db.execute("SELECT count(*) FROM geo.lga").fetchone()[0])
+        credit = self.request("/rpc/weather", self.tokens["tengu_viewer"]).json()["credit"]
+        self.assertTrue(credit["text"].startswith("Simulated weather"))
+        self.assertIsNone(credit["url"])
 
     def test_rain_after_spraying_counts(self):
         batch = self.visits(last=30)

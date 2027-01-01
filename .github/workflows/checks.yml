@@ -94,26 +94,37 @@ jobs:
       - run: docker run --rm -v "$PWD:/repo:ro" "$GITLEAKS" git /repo --redact --no-banner
   images:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
       - run: |
           docker build -q -f config/seed.Dockerfile -t tengu-seed:ci .
           docker build -q -f config/worker.Dockerfile -t tengu-worker:ci .
+          docker build -q -f config/hosted/db.Dockerfile -t tengu-db:ci .
+          docker build -q -f config/hosted/web.Dockerfile -t tengu-web:ci .
       - name: The images must not run as root
         run: |
-          for image in seed worker; do
+          for image in seed worker web; do
             [ "$(docker run --rm --entrypoint id "tengu-$image:ci" -u)" = 10001 ]
           done
+          [ "$(docker run --rm --entrypoint id tengu-db:ci -u)" = 70 ]
       - name: High and critical findings that have a fix block the merge
         run: |
-          for image in seed worker; do
+          for image in db seed worker web; do
             docker run --rm -v trivy:/root/.cache -v /var/run/docker.sock:/var/run/docker.sock "$TRIVY" \
               image --scanners vuln,secret --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 "tengu-$image:ci"
           done
       - run: docker run --rm -v trivy:/root/.cache -v "$PWD:/repo:ro" "$TRIVY" config --severity HIGH,CRITICAL --exit-code 1 /repo
+      - run: npm ci --prefix tests/e2e
+      - run: npx playwright install --with-deps chromium
+        working-directory: tests/e2e
+      - name: The hosted stack starts, is locked down and works in a browser
+        run: bash tests/hosted/check.sh
   # For information: these images are made by others, so a finding here cannot block a pull request.
   other-images:
     if: github.event_name != 'pull_request'

@@ -17,14 +17,19 @@ updates:
     cooldown: { default-days: 7 }
     groups: { python: { patterns: ['*'] } }
   - package-ecosystem: docker
-    directory: /config
-    schedule: { interval: weekly }
-    cooldown: { default-days: 7 }
-  - package-ecosystem: docker-compose
-    directories: [/, /tests/data]
+    directories: [/config, /config/hosted]
     schedule: { interval: weekly }
     cooldown: { default-days: 7 }
     ignore:
       # A new major PostgreSQL version cannot open a database made by the old one.
       - dependency-name: postgis/postgis
+        update-types: ['version-update:semver-major']
+  - package-ecosystem: docker-compose
+    directories: [/, /tests/data]
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    ignore:
+      # People keep their data in this database, so a new version needs a tested way to move it.
+      - dependency-name: postgis/postgis
+      - dependency-name: postgrest/postgrest
         update-types: ['version-update:semver-major']

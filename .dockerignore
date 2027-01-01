@@ -7,4 +7,12 @@
 !config/worker.sh
 !config/viewer_token.py
 !data/public
+!db/*.sql
+!config/init-db.sh
+!config/hosted/nginx.conf
+!config/hosted/start-web.sh
+!config/hosted/prepare_map.py
+!web
+!project
+!demo/geolibre-licence.txt
 **/__pycache__
