@@ -8,7 +8,7 @@ RUN /usr/local/bin/entrypoint.sh & \
     && test -s /usr/share/nginx/html/deployment.json \
     && python /opt/hosted/prepare_map.py /usr/share/nginx/html
 
-FROM nginx:1.30-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 RUN apk upgrade --no-cache && adduser -D -H -u 10001 -s /sbin/nologin tengu && rm -rf /usr/share/nginx/html /docker-entrypoint.d/*
 COPY --from=map /usr/share/nginx/html /srv/map
 COPY web /srv/web
